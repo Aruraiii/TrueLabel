@@ -61,6 +61,13 @@ export class PreferenceProfile {
   @Column({ type: 'varchar', length: 50, nullable: true })
   activityLevel: ActivityLevel | null;
 
+  // Feature F20: Optional Weekly Watchlist Digest Preference
+  @Column({ default: false })
+  weeklyDigestEnabled?: boolean;
+
+  @Column({ nullable: true })
+  lastDigestSentAt?: Date;
+
   @CreateDateColumn()
   createdAt: Date;
 

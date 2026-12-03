@@ -118,7 +118,37 @@ describe('PreferenceController (Unit Tests)', () => {
       await controller.updateProfile(dto, req, res);
 
       // Assert
-      expect(service.updateProfile).toHaveBeenCalledWith(5, dto);
+      expect(service.updateProfile).toHaveBeenCalledWith(5, {
+        ...dto,
+        weeklyDigestEnabled: false,
+      });
+      expect(res.redirect).toHaveBeenCalledWith('/personal/profile?saved=true');
+    });
+
+    it('should normalize weeklyDigestEnabled to true when checkbox is submitted', async () => {
+      // Arrange
+      service.updateProfile.mockResolvedValue(mockProfile as any);
+      const req: any = {
+        session: {
+          user: { id: 5, name: 'Alice', email: 'alice@test.com', role: 'consumer' },
+        },
+        body: {
+          weeklyDigestEnabled: 'true',
+        },
+      };
+      const res: any = { redirect: jest.fn() };
+      const dto: UpdatePreferenceProfileDto = { calorieGoal: 2000 };
+
+      // Act
+      await controller.updateProfile(dto, req, res);
+
+      // Assert
+      expect(service.updateProfile).toHaveBeenCalledWith(5, {
+        ...dto,
+        allergies: [],
+        dietaryPreferences: [],
+        weeklyDigestEnabled: true,
+      });
       expect(res.redirect).toHaveBeenCalledWith('/personal/profile?saved=true');
     });
 

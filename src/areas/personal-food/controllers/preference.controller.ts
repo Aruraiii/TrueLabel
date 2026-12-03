@@ -88,6 +88,11 @@ export class PreferenceController {
             ? req.body.dietaryPreferences
             : [req.body.dietaryPreferences]
           : [],
+        weeklyDigestEnabled: Boolean(
+          req.body.weeklyDigestEnabled === 'true' ||
+            req.body.weeklyDigestEnabled === 'on' ||
+            req.body.weeklyDigestEnabled === true,
+        ),
       };
       await this.preferenceService.updateProfile(userId, normalizedDto);
       return res.redirect('/personal/profile?saved=true');

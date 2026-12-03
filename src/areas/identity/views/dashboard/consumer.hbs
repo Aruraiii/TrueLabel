@@ -22,8 +22,29 @@
         Edit health preferences
       </a>
       <a
+        href="/personal/watchlist"
+        class="min-h-[44px] inline-flex items-center px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
+      >
+        Watchlist ({{watchlistCount}})
+      </a>
+      <a
+        href="/personal/history"
+        class="min-h-[44px] inline-flex items-center px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
+      >
+        Scan history ({{scanHistoryCount}})
+      </a>
+      <a
+        href="/personal/notifications"
+        class="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
+      >
+        <span>Alerts</span>
+        {{#if (gt unreadNotificationsCount 0)}}
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-600 text-white">{{unreadNotificationsCount}}</span>
+        {{/if}}
+      </a>
+      <a
         href="/community/reports/mine"
-        class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
+        class="min-h-[44px] inline-flex items-center px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
       >
         My safety reports ({{myReportsCount}})
       </a>

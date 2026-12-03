@@ -21,6 +21,9 @@ import { CatalogService } from '../services/catalog.service';
 import { IngredientAnalyzerService } from '../services/ingredient-analyzer.service';
 import { FoodScoreBreakdown, FoodScoreService, ScoreHistoryViewItem } from '../services/food-score.service';
 import { PreferenceService } from '../../personal-food/services/preference.service';
+import { WatchlistService } from '../../personal-food/services/watchlist.service';
+import { ScanHistoryService } from '../../personal-food/services/scan-history.service';
+import { ScanResultStatus } from '../../personal-food/models/food-scan-history.entity';
 import { DocumentService } from '../../food-safety/services/document.service';
 import { ReviewService } from '../../community/services/review.service';
 import { CreateFoodProductDto } from '../models/dto/create-food-product.dto';
@@ -41,6 +44,8 @@ export class FoodCatalogController {
     @Optional() private readonly reviewService?: ReviewService,
     @Optional() private readonly ingredientAnalyzer?: IngredientAnalyzerService,
     @Optional() private readonly foodScoreService?: FoodScoreService,
+    @Optional() private readonly watchlistService?: WatchlistService,
+    @Optional() private readonly scanHistoryService?: ScanHistoryService,
   ) {}
 
   private get analyzer(): IngredientAnalyzerService {
@@ -305,9 +310,43 @@ export class FoodCatalogController {
     @Req() req: Request,
   ) {
     const product = await this.catalogService.findByBarcode(barcode);
+    const consumerUser =
+      req.session?.user?.role === 'consumer' ? req.session.user : null;
+
     if (product) {
+      if (consumerUser && this.scanHistoryService) {
+        await this.scanHistoryService.recordScan({
+          userId: consumerUser.id,
+          productId: product.id,
+          barcode: product.barcode,
+          productName: product.name,
+          productBrand: product.brand,
+          checkType: 'barcode_lookup',
+          resultStatus: product.status === 'banned' ? 'banned' : 'safe',
+          qualityScoreSnapshot: product.qualityScore ?? null,
+          summaryText:
+            product.status === 'banned'
+              ? `Barcode lookup flagged regulatory ban (${product.banReason || 'quarantined'}).`
+              : `Barcode lookup matched ${product.name} (${product.qualityScore}/100).`,
+        });
+      }
       return res.redirect(`/catalog/product/${product.id}`);
     }
+
+    if (consumerUser && this.scanHistoryService) {
+      await this.scanHistoryService.recordScan({
+        userId: consumerUser.id,
+        productId: null,
+        barcode: barcode.trim(),
+        productName: 'Unregistered barcode lookup',
+        productBrand: null,
+        checkType: 'barcode_lookup',
+        resultStatus: 'not_found',
+        qualityScoreSnapshot: null,
+        summaryText: `No food record matched barcode "${barcode.trim()}".`,
+      });
+    }
+
     return res.render('areas/food-catalog/views/not-found', {
       title: 'Barcode Not Found — TrueLabel',
       activeNav: 'catalog',
@@ -358,12 +397,56 @@ export class FoodCatalogController {
     // Personal Allergen & Dietary Conflict Evaluation (Feature F16 - Consumer only)
     let conflictEvaluation = null;
     let userProfile = null;
+    let watchState: { isWatching: boolean; itemId: number | null; isMuted: boolean } = {
+      isWatching: false,
+      itemId: null,
+      isMuted: false,
+    };
     if (req.session?.user && req.session.user.role === 'consumer') {
       userProfile = await this.preferenceService.findByUserId(req.session.user.id);
       conflictEvaluation = this.preferenceService.evaluateProductConflict(
         userProfile,
         product,
       );
+
+      if (this.watchlistService) {
+        watchState = await this.watchlistService.getWatchStateForProduct(
+          req.session.user.id,
+          product.id,
+        );
+      }
+
+      if (this.scanHistoryService && !success && !error) {
+        let resultStatus: ScanResultStatus = 'safe';
+        let summaryText = `Checked ${product.name}; clear against saved profile.`;
+        if (product.status === 'banned') {
+          resultStatus = 'banned';
+          summaryText = `Product under regulatory ban (${product.banReason || 'quarantined'}).`;
+        } else if (conflictEvaluation?.hasAllergenConflict) {
+          resultStatus = 'critical_allergen';
+          summaryText = `Critical allergen match: ${(conflictEvaluation.matchedAllergies || []).join(', ')}.`;
+        } else if (
+          conflictEvaluation?.hasDietaryConflict ||
+          conflictEvaluation?.hasNutritionWarning
+        ) {
+          resultStatus = 'caution';
+          summaryText = `${conflictEvaluation.conflicts.length} dietary or nutrition warning(s) flagged.`;
+        } else if (!conflictEvaluation?.profileConfigured) {
+          summaryText = `Viewed dossier (${scoreBreakdown?.totalScore ?? product.qualityScore}/100).`;
+        }
+
+        await this.scanHistoryService.recordScan({
+          userId: req.session.user.id,
+          productId: product.id,
+          barcode: product.barcode,
+          productName: product.name,
+          productBrand: product.brand,
+          checkType: 'product_view',
+          resultStatus,
+          qualityScoreSnapshot: scoreBreakdown?.totalScore ?? product.qualityScore ?? null,
+          summaryText,
+        });
+      }
     }
 
     // Feature F11: Credibility-weighted community review summary on product dossier
@@ -383,6 +466,7 @@ export class FoodCatalogController {
       additives,
       conflictEvaluation,
       userProfile,
+      watchState,
       reviewSummary,
       isOwner:
         req.session?.user?.role === 'admin' ||

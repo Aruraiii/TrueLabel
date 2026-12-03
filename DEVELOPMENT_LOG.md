@@ -1482,3 +1482,74 @@
    - `npx tsc --noEmit` & `npm run build`: Exited `0`.
    - `npm test`: **34/34 test suites passed, 328/328 unit tests passed (0 failed)**.
    - `npm run test:e2e`: **2/2 E2E suites passed, 17/17 E2E integration tests passed**.
+
+---
+
+### Entry 067 | 2026-12-03 12:38:00 +06:00 | Feature F20: Watchlist, Scan History, Change Alerts & Optional Weekly Digest (Member D Sprint 2)
+
+**What**: Implemented Feature **F20 (Watchlist, scan history, and change alerts with optional weekly digest)** across `personal-food`, `food-catalog`, `identity`, `config`, and `shared/views` following strict MVC/SRP decomposition (`PROJECT_RULES.md`) and `frontend-design` ergonomics.
+
+**Key Changes Delivered**:
+1. **Entities, DTOs & Database Registration**:
+   - Created `WatchlistItem` (`watchlist_items`), `FoodScanHistory` (`food_scan_history`), and `Notification` (`notifications`) in `src/areas/personal-food/models/` with indexed columns and zero `{ eager: true }` cascades.
+   - Extended `PreferenceProfile` (`weeklyDigestEnabled`, `lastDigestSentAt`), `UpdatePreferenceProfileDto`, and `PreferenceController.updateProfile`.
+   - Registered the new entities in `src/config/database.config.ts`, `src/app.module.ts`, and `src/areas/personal-food/personal-food.module.ts`.
+   - Added validated DTOs in `src/areas/personal-food/models/dto/watchlist-query.dto.ts`.
+2. **Pure Zero-DB Domain Engines (`src/areas/personal-food/services/`)**:
+   - `watch-alert.engine.ts` (`WatchAlertEngine`): Pure evaluation of mute/per-event toggles, quality score deltas, product status bans/archives, and 30-day F06 certificate/licence expiries.
+   - `weekly-digest.engine.ts` (`WeeklyDigestEngine`): Pure 7-day digest summarizer enforcing the F20 invariant that disabled profiles or empty weeks (`0` qualifying events) return `null` and send nothing.
+3. **Orchestrator Services & Cross-Area Triggers**:
+   - `WatchlistService`, `ScanHistoryService`, and `NotificationService` implementing DB-level pagination (`offset`/`limit`, `skip`/`take`), owner-only `ForbiddenException` guards, `sourceRef` deduplication, F06 certificate expiry syncing, and on-demand weekly digest generation.
+   - Wired `@Optional()` triggers into `FoodScoreService.evaluateAndSyncProduct` (F04 score changes), `CatalogService` (`update`, `archive`, `ban`, `unban`), `FoodCatalogController` (recording `product_view` and `barcode_lookup` checks in `FoodScanHistory` plus `watchState` on product dossiers), and `DashboardService.getConsumerDashboardData` (concurrent `Promise.all` telemetry counts).
+4. **Thin Controller & Mobile-First Views (`frontend-design` Applied)**:
+   - `src/areas/personal-food/controllers/watchlist.controller.ts`: Consumer/Admin routes for `/personal/watchlist`, `/personal/history`, and `/personal/notifications` plus CSRF-protected `POST` toggles/mute/prefs/read/digest-preview handlers.
+   - Created `watchlist.hbs`, `history.hbs`, and `notifications.hbs` with `min-h-[44px]` touch targets, dark-mode parity, `_pagination.hbs` query preservation, and informational disclaimers.
+   - Updated `profile.hbs`, `detail.hbs`, `navbar.hbs`, `consumer.hbs`, and `_pagination.hbs`.
+5. **Testing & Verification**:
+   - Added unit specs: `watch-alert.engine.spec.ts`, `weekly-digest.engine.spec.ts`, `watchlist.service.spec.ts`, `scan-history.service.spec.ts`, `notification.service.spec.ts`, and `watchlist.controller.spec.ts`.
+   - Added E2E spec: `test/personal-food.e2e-spec.ts`.
+   - Static checks passed: relative TypeScript imports (`0` missing), Handlebars block balance (`0` mismatches), and CSRF tokens matched across all modified/new `POST` forms.
+   - Runtime checks (`npx tsc --noEmit`, `npm run build`, `npm test`, `npm run test:e2e`): **Not executed** in this environment because `node` / `npm` is not installed on the host machine; run locally after installing Node.js to confirm compilation and test execution.
+
+---
+
+### Entry 068 | 2026-12-03 13:13:00 +06:00 | Bug Fix: PostgreSQL Raw Alias Casing (`Score NaN/100`, Unchecked Watch Prefs) & Consolidated Cert Expiry Alerts (F20)
+
+**What**: Fixed two production PostgreSQL issues surfaced during live UI inspection of Feature F20:
+1. **PostgreSQL Unquoted Alias Case-Folding (`WatchlistService.getUserWatchlist`)**:
+   - PostgreSQL lowercases unquoted `SELECT ... AS camelCaseAlias` identifiers in TypeORM `.getRawMany()` (e.g., `product_qualityScore` returned as `product_qualityscore`, `watch_notifyScoreChange` as `watch_notifyscorechange`), causing `Score NaN/100`, unchecked alert rule checkboxes, and misread mute state on `/personal/watchlist`.
+   - Switched all raw `.select([...])` aliases in `watchlist.service.ts` to explicit lowercase `snake_case` (`watch_id`, `watch_is_muted`, `watch_notify_score_change`, `product_quality_score`, etc.) with `toBool` / `toNum` defensive mappers supporting both Postgres and SQLite.
+2. **Consolidated Certificate Expiry Alerts (`WatchAlertEngine` & `NotificationService`)**:
+   - Added `WatchAlertEngine.summarizeProductExpirySignals()` so multiple expired/expiring `FoodSafetyDocument` records sharing a manufacturer account (such as fallback `manufacturer@truelabel.demo` products) consolidate into **one single notification per watched product** (`cert_summary:u{userId}:p{productId}:{hash}`).
+   - Updated `NotificationService.syncExpiryAlertsForUser()` to remove legacy ungrouped `doc_expiry:%` alerts for the user and emit one concise per-product summary alert.
+3. **UI & Tests**:
+   - Added `shrink-0` to the sub-navigation pill strip in `src/areas/personal-food/views/watchlist.hbs`.
+   - Updated `watchlist.service.spec.ts`, `watch-alert.engine.spec.ts`, and `notification.service.spec.ts` covering lowercase Postgres raw aliases and multi-certificate consolidation.
+
+---
+
+### Entry 069 | 2026-12-03 13:20:00 +06:00 | Bug Fix: Timezone-Safe Scan History Deduplication & Concurrent Request Coalescing (F20)
+
+**What**: Fixed duplicate scan history entries and potential concurrent notification races on PostgreSQL:
+1. **Timezone-Safe Deduplication (`FoodScanHistory` & `ScanHistoryService`)**:
+   - PostgreSQL `TIMESTAMP WITHOUT TIME ZONE` (`@CreateDateColumn()`) compared against `Date.now()` shifted by local timezone (`+06:00`), causing the previous 30-second dedup check to measure a 6-hour offset and miss duplicates.
+   - Added `checkedAtEpoch` (`float`) and explicit `checkedAt: new Date()` on insert, widened the dedup window to 2 minutes, and coalesced concurrent identical `recordScan()` calls via an in-flight lock map.
+2. **Redirect & Notification Race Guards**:
+   - Skipped duplicate `product_view` logging in `FoodCatalogController.getProductDetail` when returning with `?success=` or `?error=` (e.g., after toggling Watchlist).
+   - Added per-user in-flight coalescing in `NotificationService.syncExpiryAlertsForUser` and explicit `createdAt: new Date()` timestamps.
+   - Aligned `history.hbs` and `notifications.hbs` sub-navigation pill groups (`shrink-0`) and updated `preference.controller.spec.ts` and `scan-history.service.spec.ts`.
+
+---
+
+### Entry 070 | 2026-12-03 13:35:00 +06:00 | UX Refinement: Streamline Desktop Navbar Across All Roles
+
+**What**: Decluttered `src/shared/views/partials/navbar.hbs` to eliminate multi-line wrapping and congestion in the top desktop navigation bar while preserving full route access in the user account dropdown, mobile drawer, dashboards, and sub-navigation tabs.
+- Kept **6 single-line (`whitespace-nowrap`) primary links** per role:
+  - **Consumer**: `Home`, `Food Catalog`, `Compare`, `Dietary Profile`, `Watchlist` (highlights across Watchlist/History/Alerts), `Dashboard`.
+  - **Manufacturer**: `Home`, `Food Catalog`, `Compare`, `Safety Docs`, `Upload Cert`, `Dashboard`.
+  - **Inspector**: `Home`, `Food Catalog`, `Compare`, `Safety Docs`, `Complaint Queue`, `Dashboard`.
+  - **Admin**: `Home`, `Food Catalog`, `Compare`, `Complaint Queue`, `Food Rules`, `Admin Console`.
+  - **Guest**: `Home`, `Food Catalog`, `Compare`, `Safety Docs`, `Verify Licence`, `About`.
+- Added `Safety Documents` and `Verify Manufacturer Licence` shortcuts inside `#user-menu-dropdown` for Manufacturer/Inspector/Admin roles alongside existing Consumer shortcuts (`Scan & Check History`, `Change Alerts & Digest`, `My Reports`).
+- **Verification**:
+  - `npm test`: **40/40 test suites passed, 361/361 unit tests passed (0 failed, 4.595s)**.

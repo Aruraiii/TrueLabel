@@ -1,0 +1,200 @@
+<div class="max-w-5xl mx-auto space-y-6">
+  <!-- Header & Personal Monitoring Sub-Navigation -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="space-y-1.5">
+      <h1 class="text-2xl sm:text-3xl font-display font-black text-slate-900 dark:text-white tracking-tight">
+        Change alerts and weekly digest
+      </h1>
+      <p class="text-sm text-slate-600 dark:text-slate-300 max-w-2xl">
+        Real-time alerts for quality score changes, ingredient updates, status bans, and expiring manufacturer certificates on foods you watch.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <a
+        href="/personal/watchlist"
+        class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+      >
+        Watchlist
+      </a>
+      <a
+        href="/personal/history"
+        class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+      >
+        Scan history
+      </a>
+      <a
+        href="/personal/notifications"
+        class="min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900"
+      >
+        <span>Alerts</span>
+        {{#if (gt unreadCount 0)}}
+          <span class="px-1.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-rose-600 text-white">{{unreadCount}}</span>
+        {{/if}}
+      </a>
+    </div>
+  </div>
+
+  {{#if savedMessage}}
+    <div class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+      {{savedMessage}}
+    </div>
+  {{/if}}
+
+  {{#if digestFeedback}}
+    <div class="p-4 rounded-xl border text-xs font-semibold {{#if digestFeedbackEmpty}}bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300{{else}}bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200{{/if}}">
+      {{digestFeedback}}
+    </div>
+  {{/if}}
+
+  <!-- Optional Weekly Digest Control Bar + Filters -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+      <div class="space-y-1">
+        <div class="text-sm font-bold text-slate-900 dark:text-white">
+          Optional weekly digest
+          {{#if weeklyDigestEnabled}}
+            <span class="ml-2 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">Enabled</span>
+          {{else}}
+            <span class="ml-2 px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Disabled</span>
+          {{/if}}
+        </div>
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          Summarizes the past 7 days of alerts on your watched foods. Empty weeks produce nothing.
+          {{#if lastDigestFormatted}} Last digest: <span class="font-mono">{{lastDigestFormatted}}</span>.{{/if}}
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <a
+          href="/personal/profile#digest-settings"
+          class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+        >
+          Digest preference
+        </a>
+        <form method="POST" action="/personal/notifications/digest-preview">
+          <input type="hidden" name="_csrf" value="{{csrfToken}}">
+          <button
+            type="submit"
+            class="min-h-[44px] px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
+          >
+            Run weekly digest
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <form method="GET" action="/personal/notifications" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+        <select
+          name="filter"
+          class="min-h-[44px] px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+        >
+          <option value="all" {{#unless selectedNotifFilter}}selected{{/unless}}>All alerts ({{total}})</option>
+          <option value="unread" {{#if (eq selectedNotifFilter 'unread')}}selected{{/if}}>Unread only ({{unreadCount}})</option>
+          <option value="read" {{#if (eq selectedNotifFilter 'read')}}selected{{/if}}>Read only</option>
+        </select>
+        <select
+          name="type"
+          class="min-h-[44px] px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+        >
+          <option value="all" {{#if (eq currentFilter.type 'all')}}selected{{/if}}>All alert types</option>
+          <option value="score_change" {{#if (eq currentFilter.type 'score_change')}}selected{{/if}}>Score change</option>
+          <option value="label_change" {{#if (eq currentFilter.type 'label_change')}}selected{{/if}}>Label update</option>
+          <option value="product_status" {{#if (eq currentFilter.type 'product_status')}}selected{{/if}}>Status &amp; bans</option>
+          <option value="recall_alert" {{#if (eq currentFilter.type 'recall_alert')}}selected{{/if}}>Recall alert</option>
+          <option value="cert_expiry" {{#if (eq currentFilter.type 'cert_expiry')}}selected{{/if}}>Certificate expiry</option>
+          <option value="weekly_digest" {{#if (eq currentFilter.type 'weekly_digest')}}selected{{/if}}>Weekly digest</option>
+        </select>
+        <button
+          type="submit"
+          class="min-h-[44px] px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+        >
+          Filter alerts
+        </button>
+      </form>
+
+      {{#if (gt unreadCount 0)}}
+        <form method="POST" action="/personal/notifications/read-all">
+          <input type="hidden" name="_csrf" value="{{csrfToken}}">
+          <button
+            type="submit"
+            class="min-h-[44px] w-full sm:w-auto px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors"
+          >
+            Mark all read
+          </button>
+        </form>
+      {{/if}}
+    </div>
+  </div>
+
+  <!-- Notification Feed -->
+  {{#if items.length}}
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-200 dark:divide-slate-800">
+      {{#each items}}
+        <div class="p-4 sm:p-5 flex flex-col md:flex-row md:items-start justify-between gap-4 {{#unless this.isRead}}bg-emerald-50/30 dark:bg-emerald-950/10{{/unless}}">
+          <div class="space-y-1.5 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              {{#unless this.isRead}}
+                <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+              {{/unless}}
+              <span class="px-2 py-0.5 rounded text-[11px] font-semibold border {{#if (eq this.severity 'critical')}}bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800{{else if (eq this.severity 'warning')}}bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800{{else}}bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700{{/if}}">
+                {{this.typeLabel}}
+              </span>
+              <span class="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                {{this.createdAtFormatted}}
+              </span>
+            </div>
+
+            <h2 class="text-sm font-bold text-slate-900 dark:text-white">{{this.title}}</h2>
+            <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-3xl">{{this.message}}</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            {{#if this.linkUrl}}
+              <a
+                href="{{this.linkUrl}}"
+                class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              >
+                Inspect food
+              </a>
+            {{/if}}
+            {{#unless this.isRead}}
+              <form method="POST" action="/personal/notifications/{{this.id}}/read">
+                <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+                <button
+                  type="submit"
+                  class="min-h-[44px] px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
+                >
+                  Mark read
+                </button>
+              </form>
+            {{else}}
+              <span class="text-xs text-slate-400 dark:text-slate-500 px-2">Read</span>
+            {{/unless}}
+          </div>
+        </div>
+      {{/each}}
+    </div>
+
+    {{> _pagination}}
+  {{else}}
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8 text-center space-y-3">
+      <h2 class="text-base font-bold text-slate-900 dark:text-white">No alerts to show</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+        When any watched food has a quality score change, formulation edit, regulatory status change, or expiring safety certificate, an alert will appear here.
+      </p>
+      <div class="pt-1">
+        <a
+          href="/personal/watchlist"
+          class="min-h-[44px] inline-flex items-center px-4 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 transition-colors"
+        >
+          Manage watchlist
+        </a>
+      </div>
+    </div>
+  {{/if}}
+
+  <div class="p-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
+    Change alerts and weekly digests are informational tools and do not replace official food recall notices or medical advice.
+  </div>
+</div>

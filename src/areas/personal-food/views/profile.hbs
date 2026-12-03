@@ -383,6 +383,36 @@
       {{/if}}
     </div>
 
+    <!-- SECTION 6: Optional Weekly Watchlist Digest (Feature F20) -->
+    <div id="digest-settings" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 space-y-4">
+      <div class="border-b border-slate-100 dark:border-slate-800 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-black text-slate-900 dark:text-white tracking-tight">6. Watchlist &amp; Weekly Digest Preferences</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Optionally receive a weekly summary of score changes, label updates, recalls, and certification expiry notices on your watched foods. Empty weeks send nothing.
+          </p>
+        </div>
+        <a href="/personal/watchlist" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline shrink-0">
+          Open watchlist
+        </a>
+      </div>
+
+      <label class="flex items-start gap-3 p-3.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 cursor-pointer min-h-[44px]">
+        <input
+          type="checkbox"
+          id="weeklyDigestEnabled"
+          name="weeklyDigestEnabled"
+          value="true"
+          class="w-4 h-4 mt-0.5 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500"
+          {{#if profile.weeklyDigestEnabled}}checked{{/if}}
+        />
+        <span class="text-xs">
+          <strong class="font-bold text-slate-900 dark:text-white block">Enable optional weekly watchlist digest</strong>
+          <span class="text-slate-500 dark:text-slate-400">Generates a 7-day summary only when at least one watched food has a recorded change.</span>
+        </span>
+      </label>
+    </div>
+
     <!-- Actions Bar -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
       <a href="/catalog" class="w-full sm:w-auto text-center py-2.5 px-4 rounded-lg border border-slate-200 sm:border-0 text-xs font-bold text-slate-600 hover:text-slate-900 min-h-[44px] flex items-center justify-center">Cancel</a>
