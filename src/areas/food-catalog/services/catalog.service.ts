@@ -21,6 +21,8 @@ import {
   IngredientAnalyzerService,
 } from './ingredient-analyzer.service';
 import { FoodScoreService } from './food-score.service';
+import { NotificationService } from '../../personal-food/services/notification.service';
+import { WatchAlertEngine } from '../../personal-food/services/watch-alert.engine';
 
 export interface RuleRecalculationSummary {
   productsEvaluated: number;
@@ -54,6 +56,10 @@ export class CatalogService {
     @Optional()
     @InjectRepository(FoodScoreSnapshot)
     private readonly snapshotRepo?: Repository<FoodScoreSnapshot>,
+    @Optional()
+    private readonly notificationService?: NotificationService,
+    @Optional()
+    private readonly watchAlertEngine?: WatchAlertEngine,
   ) {}
 
   private get analyzer(): IngredientAnalyzerService {
@@ -400,6 +406,16 @@ export class CatalogService {
       });
     }
 
+    if (this.notificationService && (dto.ingredients || dto.nutritionFacts)) {
+      await this.notificationService.notifyWatchersOfProductChange({
+        productId: saved.id,
+        type: 'label_change',
+        severity: 'info',
+        title: `Label or ingredients updated: ${saved.name}`,
+        message: `${saved.name} (${saved.brand}) had its declared ingredients or nutrition facts updated. Review the product dossier for changes.`,
+      });
+    }
+
     return saved;
   }
 
@@ -561,7 +577,21 @@ export class CatalogService {
     }
 
     product.status = 'archived';
-    return this.productRepo.save(product);
+    const saved = await this.productRepo.save(product);
+    if (this.notificationService) {
+      const engine = this.watchAlertEngine || new WatchAlertEngine();
+      const statusAlert = engine.evaluateProductStatusChange(saved.name, 'archived');
+      if (statusAlert.shouldNotify) {
+        await this.notificationService.notifyWatchersOfProductChange({
+          productId: saved.id,
+          type: 'product_status',
+          severity: statusAlert.severity,
+          title: statusAlert.title,
+          message: statusAlert.message,
+        });
+      }
+    }
+    return saved;
   }
 
   /**
@@ -598,6 +628,19 @@ export class CatalogService {
         forceSnapshot: true,
       });
     }
+    if (this.notificationService) {
+      const engine = this.watchAlertEngine || new WatchAlertEngine();
+      const statusAlert = engine.evaluateProductStatusChange(saved.name, 'banned', saved.banReason);
+      if (statusAlert.shouldNotify) {
+        await this.notificationService.notifyWatchersOfProductChange({
+          productId: saved.id,
+          type: 'product_status',
+          severity: statusAlert.severity,
+          title: statusAlert.title,
+          message: statusAlert.message,
+        });
+      }
+    }
     return saved;
   }
 
@@ -627,6 +670,19 @@ export class CatalogService {
         trigger: 'product_unban',
         forceSnapshot: true,
       });
+    }
+    if (this.notificationService) {
+      const engine = this.watchAlertEngine || new WatchAlertEngine();
+      const statusAlert = engine.evaluateProductStatusChange(saved.name, 'active');
+      if (statusAlert.shouldNotify) {
+        await this.notificationService.notifyWatchersOfProductChange({
+          productId: saved.id,
+          type: 'product_status',
+          severity: statusAlert.severity,
+          title: statusAlert.title,
+          message: statusAlert.message,
+        });
+      }
     }
     return saved;
   }

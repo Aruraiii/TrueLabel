@@ -1,0 +1,200 @@
+<div class="max-w-5xl mx-auto space-y-6">
+  <!-- Header & Personal Monitoring Sub-Navigation -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="space-y-1.5">
+      <h1 class="text-2xl sm:text-3xl font-display font-black text-slate-900 dark:text-white tracking-tight">
+        Food watchlist
+      </h1>
+      <p class="text-sm text-slate-600 dark:text-slate-300 max-w-2xl">
+        Follow packaged foods for quality score shifts, label updates, recalls, and certification expiry notices. Mute individual items anytime without losing your saved list.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <a
+        href="/personal/watchlist"
+        class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-bold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900"
+      >
+        Watchlist ({{total}})
+      </a>
+      <a
+        href="/personal/history"
+        class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+      >
+        Scan history
+      </a>
+      <a
+        href="/personal/notifications"
+        class="min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+      >
+        <span>Alerts</span>
+        {{#if (gt unreadCount 0)}}
+          <span class="px-1.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-rose-600 text-white">{{unreadCount}}</span>
+        {{/if}}
+      </a>
+    </div>
+  </div>
+
+  {{#if savedMessage}}
+    <div class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+      {{savedMessage}}
+    </div>
+  {{/if}}
+
+  <!-- Filter & Weekly Digest Status Strip -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <form method="GET" action="/personal/watchlist" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+      <input
+        type="text"
+        name="q"
+        value="{{query}}"
+        placeholder="Filter by food name, brand, or barcode"
+        class="min-h-[44px] flex-1 px-3.5 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+      />
+      <select
+        name="muted"
+        class="min-h-[44px] px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+      >
+        <option value="all" {{#unless selectedMuted}}selected{{/unless}}>All watched foods</option>
+        <option value="active" {{#if (eq selectedMuted 'active')}}selected{{/if}}>Active alerts only</option>
+        <option value="muted" {{#if (eq selectedMuted 'muted')}}selected{{/if}}>Muted only</option>
+      </select>
+      <button
+        type="submit"
+        class="min-h-[44px] px-4 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
+      >
+        Apply filters
+      </button>
+    </form>
+
+    <div class="flex items-center justify-between sm:justify-end gap-3 text-xs border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-100 dark:border-slate-800">
+      <span class="text-slate-600 dark:text-slate-300">
+        Weekly digest:
+        {{#if weeklyDigestEnabled}}
+          <strong class="text-emerald-700 dark:text-emerald-400">Enabled</strong>
+        {{else}}
+          <strong class="text-slate-500 dark:text-slate-400">Off</strong>
+        {{/if}}
+      </span>
+      <a href="/personal/profile#digest-settings" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">
+        Change setting
+      </a>
+    </div>
+  </div>
+
+  <!-- Watchlist Ledger -->
+  {{#if items.length}}
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-200 dark:divide-slate-800">
+      {{#each items}}
+        <div class="p-4 sm:p-6 space-y-4">
+          <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
+            <div class="space-y-1.5 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <a href="/catalog/product/{{this.product.id}}" class="text-base font-bold text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors">
+                  {{this.product.name}}
+                </a>
+                {{#if this.isMuted}}
+                  <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                    Muted
+                  </span>
+                {{else}}
+                  <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    Alerts active
+                  </span>
+                {{/if}}
+                {{#if (eq this.product.status 'banned')}}
+                  <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-950 text-rose-100 border border-rose-700">
+                    Banned
+                  </span>
+                {{/if}}
+              </div>
+              <div class="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>{{this.product.brand}}</span>
+                <span>{{this.product.category}}</span>
+                <span class="font-mono">Barcode {{this.product.barcode}}</span>
+                <span class="font-mono font-bold text-slate-800 dark:text-slate-200">Score {{this.product.qualityScore}}/100</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <a
+                href="/catalog/product/{{this.product.id}}"
+                class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              >
+                Open dossier
+              </a>
+              <form method="POST" action="/personal/watchlist/{{this.id}}/mute">
+                <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+                <button
+                  type="submit"
+                  class="min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                >
+                  {{#if this.isMuted}}Unmute alerts{{else}}Mute alerts{{/if}}
+                </button>
+              </form>
+              <form method="POST" action="/personal/watchlist/{{this.id}}/remove">
+                <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+                <button
+                  type="submit"
+                  class="min-h-[44px] px-3.5 py-2 rounded-lg border border-rose-200 dark:border-rose-900 text-xs font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                >
+                  Remove
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Per-event notification configuration -->
+          <form method="POST" action="/personal/watchlist/{{this.id}}/prefs" class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-700 dark:text-slate-300">
+              <label class="inline-flex items-center gap-2 min-h-[36px] cursor-pointer">
+                <input type="checkbox" name="notifyScoreChange" value="true" {{#if this.notifyScoreChange}}checked{{/if}} class="w-4 h-4 rounded border-slate-300 text-emerald-600" />
+                <span>Score changes</span>
+              </label>
+              <label class="inline-flex items-center gap-2 min-h-[36px] cursor-pointer">
+                <input type="checkbox" name="notifyLabelChange" value="true" {{#if this.notifyLabelChange}}checked{{/if}} class="w-4 h-4 rounded border-slate-300 text-emerald-600" />
+                <span>Label updates</span>
+              </label>
+              <label class="inline-flex items-center gap-2 min-h-[36px] cursor-pointer">
+                <input type="checkbox" name="notifyRecall" value="true" {{#if this.notifyRecall}}checked{{/if}} class="w-4 h-4 rounded border-slate-300 text-emerald-600" />
+                <span>Recalls &amp; status bans</span>
+              </label>
+              <label class="inline-flex items-center gap-2 min-h-[36px] cursor-pointer">
+                <input type="checkbox" name="notifyCertExpiry" value="true" {{#if this.notifyCertExpiry}}checked{{/if}} class="w-4 h-4 rounded border-slate-300 text-emerald-600" />
+                <span>Certification expiry</span>
+              </label>
+            </div>
+            <button
+              type="submit"
+              class="min-h-[44px] px-3.5 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors shrink-0"
+            >
+              Save alert rules
+            </button>
+          </form>
+        </div>
+      {{/each}}
+    </div>
+
+    {{> _pagination}}
+  {{else}}
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8 text-center space-y-3">
+      <h2 class="text-base font-bold text-slate-900 dark:text-white">No watched foods yet</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+        Open any food dossier in the catalog and select Watch food to receive alerts when its score, label, recall status, or safety certificates change.
+      </p>
+      <div class="pt-1">
+        <a
+          href="/catalog"
+          class="min-h-[44px] inline-flex items-center px-4 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 transition-colors"
+        >
+          Browse food catalog
+        </a>
+      </div>
+    </div>
+  {{/if}}
+
+  <div class="p-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
+    Watchlist alerts are informational summaries derived from catalog updates and safety records. Always verify physical packaging before consumption, especially if you manage severe allergies.
+  </div>
+</div>

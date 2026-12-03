@@ -1462,6 +1462,34 @@
 
 ---
 
+### Entry 067 | 2026-12-03 12:38:00 +06:00 | Feature F20: Watchlist, Scan History, Change Alerts & Optional Weekly Digest (Member D Sprint 2)
+
+**What**: Implemented Feature **F20 (Watchlist, scan history, and change alerts with optional weekly digest)** across `personal-food`, `food-catalog`, `identity`, `config`, and `shared/views` following strict MVC/SRP decomposition (`PROJECT_RULES.md`) and `frontend-design` ergonomics.
+
+**Key Changes Delivered**:
+1. **Entities, DTOs & Database Registration**:
+   - Created `WatchlistItem` (`watchlist_items`), `FoodScanHistory` (`food_scan_history`), and `Notification` (`notifications`) in `src/areas/personal-food/models/` with indexed columns and zero `{ eager: true }` cascades.
+   - Extended `PreferenceProfile` (`weeklyDigestEnabled`, `lastDigestSentAt`), `UpdatePreferenceProfileDto`, and `PreferenceController.updateProfile`.
+   - Registered the new entities in `src/config/database.config.ts`, `src/app.module.ts`, and `src/areas/personal-food/personal-food.module.ts`.
+   - Added validated DTOs in `src/areas/personal-food/models/dto/watchlist-query.dto.ts`.
+2. **Pure Zero-DB Domain Engines (`src/areas/personal-food/services/`)**:
+   - `watch-alert.engine.ts` (`WatchAlertEngine`): Pure evaluation of mute/per-event toggles, quality score deltas, product status bans/archives, and 30-day F06 certificate/licence expiries.
+   - `weekly-digest.engine.ts` (`WeeklyDigestEngine`): Pure 7-day digest summarizer enforcing the F20 invariant that disabled profiles or empty weeks (`0` qualifying events) return `null` and send nothing.
+3. **Orchestrator Services & Cross-Area Triggers**:
+   - `WatchlistService`, `ScanHistoryService`, and `NotificationService` implementing DB-level pagination (`offset`/`limit`, `skip`/`take`), owner-only `ForbiddenException` guards, `sourceRef` deduplication, F06 certificate expiry syncing, and on-demand weekly digest generation.
+   - Wired `@Optional()` triggers into `FoodScoreService.evaluateAndSyncProduct` (F04 score changes), `CatalogService` (`update`, `archive`, `ban`, `unban`), `FoodCatalogController` (recording `product_view` and `barcode_lookup` checks in `FoodScanHistory` plus `watchState` on product dossiers), and `DashboardService.getConsumerDashboardData` (concurrent `Promise.all` telemetry counts).
+4. **Thin Controller & Mobile-First Views (`frontend-design` Applied)**:
+   - `src/areas/personal-food/controllers/watchlist.controller.ts`: Consumer/Admin routes for `/personal/watchlist`, `/personal/history`, and `/personal/notifications` plus CSRF-protected `POST` toggles/mute/prefs/read/digest-preview handlers.
+   - Created `watchlist.hbs`, `history.hbs`, and `notifications.hbs` with `min-h-[44px]` touch targets, dark-mode parity, `_pagination.hbs` query preservation, and informational disclaimers.
+   - Updated `profile.hbs`, `detail.hbs`, `navbar.hbs`, `consumer.hbs`, and `_pagination.hbs`.
+5. **Testing & Verification**:
+   - Added unit specs: `watch-alert.engine.spec.ts`, `weekly-digest.engine.spec.ts`, `watchlist.service.spec.ts`, `scan-history.service.spec.ts`, `notification.service.spec.ts`, and `watchlist.controller.spec.ts`.
+   - Added E2E spec: `test/personal-food.e2e-spec.ts`.
+   - Static checks passed: relative TypeScript imports (`0` missing), Handlebars block balance (`0` mismatches), and CSRF tokens matched across all modified/new `POST` forms.
+   - Runtime checks (`npx tsc --noEmit`, `npm run build`, `npm test`, `npm run test:e2e`): **Not executed** in this environment because `node` / `npm` is not installed on the host machine; run locally after installing Node.js to confirm compilation and test execution.
+
+---
+
 ### Entry 066 | 2026-12-03 11:27:45 +06:00 | Chore: Dietary Lifestyle Scope Refinement & Catalog Tag Standardization (F01 & F16)
 
 **What**: Streamlined TrueLabel's supported dietary lifestyle screening set and catalog dietary filter tags to the 6 core supported profiles (`Vegan`, `Vegetarian`, `Gluten-Free`, `Dairy-Free`, `Halal`, and `Keto`), removing deprecated dietary screening rules, tags, UI hints, documentation references, and persisted catalog tag entries.
@@ -1482,3 +1510,31 @@
    - `npx tsc --noEmit` & `npm run build`: Exited `0`.
    - `npm test`: **34/34 test suites passed, 328/328 unit tests passed (0 failed)**.
    - `npm run test:e2e`: **2/2 E2E suites passed, 17/17 E2E integration tests passed**.
+
+---
+
+### Entry 067 | 2026-12-03 12:38:00 +06:00 | Feature F20: Watchlist, Scan History, Change Alerts & Optional Weekly Digest (Member D Sprint 2)
+
+**What**: Implemented Feature **F20 (Watchlist, scan history, and change alerts with optional weekly digest)** across `personal-food`, `food-catalog`, `identity`, `config`, and `shared/views` following strict MVC/SRP decomposition (`PROJECT_RULES.md`) and `frontend-design` ergonomics.
+
+**Key Changes Delivered**:
+1. **Entities, DTOs & Database Registration**:
+   - Created `WatchlistItem` (`watchlist_items`), `FoodScanHistory` (`food_scan_history`), and `Notification` (`notifications`) in `src/areas/personal-food/models/` with indexed columns and zero `{ eager: true }` cascades.
+   - Extended `PreferenceProfile` (`weeklyDigestEnabled`, `lastDigestSentAt`), `UpdatePreferenceProfileDto`, and `PreferenceController.updateProfile`.
+   - Registered the new entities in `src/config/database.config.ts`, `src/app.module.ts`, and `src/areas/personal-food/personal-food.module.ts`.
+   - Added validated DTOs in `src/areas/personal-food/models/dto/watchlist-query.dto.ts`.
+2. **Pure Zero-DB Domain Engines (`src/areas/personal-food/services/`)**:
+   - `watch-alert.engine.ts` (`WatchAlertEngine`): Pure evaluation of mute/per-event toggles, quality score deltas, product status bans/archives, and 30-day F06 certificate/licence expiries.
+   - `weekly-digest.engine.ts` (`WeeklyDigestEngine`): Pure 7-day digest summarizer enforcing the F20 invariant that disabled profiles or empty weeks (`0` qualifying events) return `null` and send nothing.
+3. **Orchestrator Services & Cross-Area Triggers**:
+   - `WatchlistService`, `ScanHistoryService`, and `NotificationService` implementing DB-level pagination (`offset`/`limit`, `skip`/`take`), owner-only `ForbiddenException` guards, `sourceRef` deduplication, F06 certificate expiry syncing, and on-demand weekly digest generation.
+   - Wired `@Optional()` triggers into `FoodScoreService.evaluateAndSyncProduct` (F04 score changes), `CatalogService` (`update`, `archive`, `ban`, `unban`), `FoodCatalogController` (recording `product_view` and `barcode_lookup` checks in `FoodScanHistory` plus `watchState` on product dossiers), and `DashboardService.getConsumerDashboardData` (concurrent `Promise.all` telemetry counts).
+4. **Thin Controller & Mobile-First Views (`frontend-design` Applied)**:
+   - `src/areas/personal-food/controllers/watchlist.controller.ts`: Consumer/Admin routes for `/personal/watchlist`, `/personal/history`, and `/personal/notifications` plus CSRF-protected `POST` toggles/mute/prefs/read/digest-preview handlers.
+   - Created `watchlist.hbs`, `history.hbs`, and `notifications.hbs` with `min-h-[44px]` touch targets, dark-mode parity, `_pagination.hbs` query preservation, and informational disclaimers.
+   - Updated `profile.hbs`, `detail.hbs`, `navbar.hbs`, `consumer.hbs`, and `_pagination.hbs`.
+5. **Testing & Verification**:
+   - Added unit specs: `watch-alert.engine.spec.ts`, `weekly-digest.engine.spec.ts`, `watchlist.service.spec.ts`, `scan-history.service.spec.ts`, `notification.service.spec.ts`, and `watchlist.controller.spec.ts`.
+   - Added E2E spec: `test/personal-food.e2e-spec.ts`.
+   - Static checks passed: relative TypeScript imports (`0` missing), Handlebars block balance (`0` mismatches), and CSRF tokens matched across all modified/new `POST` forms.
+   - Runtime checks (`npx tsc --noEmit`, `npm run build`, `npm test`, `npm run test:e2e`): **Not executed** in this environment because `node` / `npm` is not installed on the host machine; run locally after installing Node.js to confirm compilation and test execution.

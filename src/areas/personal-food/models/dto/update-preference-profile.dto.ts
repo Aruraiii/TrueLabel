@@ -8,6 +8,7 @@ import {
   Max,
   IsIn,
   ValidateIf,
+  IsBoolean,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { GenderType, ActivityLevel } from '../preference-profile.entity';
@@ -132,4 +133,16 @@ export class UpdatePreferenceProfileDto {
   @ValidateIf((o, v) => v !== null && v !== undefined)
   @IsIn(['sedentary', 'light', 'moderate', 'active', 'very_active'])
   activityLevel?: ActivityLevel | null;
+
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'string') {
+      const v = value.trim().toLowerCase();
+      return v === 'true' || v === 'on' || v === '1';
+    }
+    return false;
+  })
+  @IsBoolean()
+  weeklyDigestEnabled?: boolean;
 }

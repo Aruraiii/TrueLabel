@@ -14,6 +14,8 @@ import { FoodSafetyDocument } from '../../food-safety/models/food-safety-documen
 import { ManufacturerLicence } from '../../food-safety/models/manufacturer-licence.entity';
 import { FoodReview } from '../../community/models/food-review.entity';
 import { FoodReport } from '../../community/models/food-report.entity';
+import { NotificationService } from '../../personal-food/services/notification.service';
+import { WatchAlertEngine } from '../../personal-food/services/watch-alert.engine';
 
 export type ScoreComponentKey =
   | 'ingredient'
@@ -155,6 +157,10 @@ export class FoodScoreService {
     private readonly reportRepo?: Repository<FoodReport>,
     @Optional()
     private readonly ingredientAnalyzer?: IngredientAnalyzerService,
+    @Optional()
+    private readonly notificationService?: NotificationService,
+    @Optional()
+    private readonly watchAlertEngine?: WatchAlertEngine,
   ) {}
 
   private get analyzer(): IngredientAnalyzerService {
@@ -455,11 +461,14 @@ export class FoodScoreService {
     }
 
     let snapshotCreated = false;
+    let savedSnapshotId: number | null = null;
+    let previousScore: number | null = null;
     if (this.snapshotRepo) {
       const latest = await this.snapshotRepo.findOne({
         where: { productId: product.id },
         order: { createdAt: 'DESC', id: 'DESC' },
       });
+      previousScore = latest ? Number(latest.totalScore) : null;
 
       const changed =
         !latest || Boolean(options?.forceSnapshot) || this.hasSnapshotChanged(latest, breakdown);
@@ -468,8 +477,36 @@ export class FoodScoreService {
         const snapshot = this.snapshotRepo.create(
           this.buildSnapshotPayload(product.id, breakdown, trigger),
         );
-        await this.snapshotRepo.save(snapshot);
+        const savedSnapshot = await this.snapshotRepo.save(snapshot);
+        savedSnapshotId = savedSnapshot?.id ?? null;
         snapshotCreated = true;
+      }
+    }
+
+    if (
+      snapshotCreated &&
+      previousScore !== null &&
+      this.notificationService &&
+      trigger !== 'seed' &&
+      trigger !== 'signal_sync'
+    ) {
+      const engine = this.watchAlertEngine || new WatchAlertEngine();
+      const scoreAlert = engine.evaluateScoreChange(
+        product.name,
+        previousScore,
+        breakdown.totalScore,
+      );
+      if (scoreAlert.shouldNotify) {
+        await this.notificationService.notifyWatchersOfProductChange({
+          productId: product.id,
+          type: 'score_change',
+          severity: scoreAlert.severity,
+          title: scoreAlert.title,
+          message: scoreAlert.message,
+          sourceRef: savedSnapshotId
+            ? `score:${product.id}:${savedSnapshotId}`
+            : undefined,
+        });
       }
     }
 

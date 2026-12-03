@@ -20,6 +20,9 @@ import { NutritionFact } from './areas/food-catalog/models/nutrition-fact.entity
 import { ScoringConfig } from './areas/food-catalog/models/scoring-config.entity';
 import { FoodScoreSnapshot } from './areas/food-catalog/models/food-score-snapshot.entity';
 import { PreferenceProfile } from './areas/personal-food/models/preference-profile.entity';
+import { WatchlistItem } from './areas/personal-food/models/watchlist-item.entity';
+import { FoodScanHistory } from './areas/personal-food/models/food-scan-history.entity';
+import { Notification } from './areas/personal-food/models/notification.entity';
 import { FoodSafetyDocument } from './areas/food-safety/models/food-safety-document.entity';
 import { ManufacturerLicence } from './areas/food-safety/models/manufacturer-licence.entity';
 import { FoodRule } from './areas/admin/models/food-rule.entity';
@@ -35,6 +38,9 @@ import { FoodRule } from './areas/admin/models/food-rule.entity';
       ScoringConfig,
       FoodScoreSnapshot,
       PreferenceProfile,
+      WatchlistItem,
+      FoodScanHistory,
+      Notification,
       FoodSafetyDocument,
       ManufacturerLicence,
       FoodReview,

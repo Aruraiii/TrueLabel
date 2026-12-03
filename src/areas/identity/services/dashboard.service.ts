@@ -14,6 +14,9 @@ import { CatalogService } from '../../food-catalog/services/catalog.service';
 import { FoodScoreService } from '../../food-catalog/services/food-score.service';
 import { DocumentService } from '../../food-safety/services/document.service';
 import { PreferenceService } from '../../personal-food/services/preference.service';
+import { WatchlistService } from '../../personal-food/services/watchlist.service';
+import { ScanHistoryService } from '../../personal-food/services/scan-history.service';
+import { NotificationService } from '../../personal-food/services/notification.service';
 import { ReviewService } from '../../community/services/review.service';
 import { ReportService } from '../../community/services/report.service';
 import { RuleManagementService } from '../../admin/services/rule-management.service';
@@ -43,6 +46,9 @@ export class DashboardService {
     @Optional() private readonly reportService?: ReportService,
     @Optional() private readonly ruleManagementService?: RuleManagementService,
     @Optional() private readonly foodScoreService?: FoodScoreService,
+    @Optional() private readonly watchlistService?: WatchlistService,
+    @Optional() private readonly scanHistoryService?: ScanHistoryService,
+    @Optional() private readonly notificationService?: NotificationService,
   ) {}
 
   /**
@@ -59,7 +65,17 @@ export class DashboardService {
       conflict: this.preferenceService.evaluateProductConflict(profile, p),
     }));
 
-    const allReports = this.reportService ? await this.reportService.forConsumer(userId) : [];
+    const [
+      allReports,
+      watchlistCount,
+      scanHistoryCount,
+      unreadNotificationsCount,
+    ] = await Promise.all([
+      this.reportService ? this.reportService.forConsumer(userId) : Promise.resolve([]),
+      this.watchlistService ? this.watchlistService.countUserWatchlist(userId) : Promise.resolve(0),
+      this.scanHistoryService ? this.scanHistoryService.countUserHistory(userId) : Promise.resolve(0),
+      this.notificationService ? this.notificationService.getUnreadCount(userId) : Promise.resolve(0),
+    ]);
     const metabolicPlan = this.preferenceService.calculateMetabolicPlan(profile);
 
     return {
@@ -68,6 +84,9 @@ export class DashboardService {
       recentProducts: evaluatedProducts,
       myReports: allReports.slice(0, 5),
       myReportsCount: allReports.length,
+      watchlistCount,
+      scanHistoryCount,
+      unreadNotificationsCount,
     };
   }
 

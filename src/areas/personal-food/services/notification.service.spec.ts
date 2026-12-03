@@ -1,0 +1,150 @@
+// Feature F20: NotificationService Unit Tests
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { NotificationService } from './notification.service';
+import { Notification } from '../models/notification.entity';
+import { WatchlistItem } from '../models/watchlist-item.entity';
+import { PreferenceProfile } from '../models/preference-profile.entity';
+import { FoodProduct } from '../../food-catalog/models/food-product.entity';
+import { FoodSafetyDocument } from '../../food-safety/models/food-safety-document.entity';
+import { WatchAlertEngine } from './watch-alert.engine';
+import { WeeklyDigestEngine } from './weekly-digest.engine';
+
+describe('NotificationService (Unit Tests)', () => {
+  let service: NotificationService;
+  let notificationRepo: any;
+  let watchlistRepo: any;
+  let profileRepo: any;
+  let productRepo: any;
+  let documentRepo: any;
+
+  beforeEach(async () => {
+    notificationRepo = {
+      find: jest.fn().mockResolvedValue([]),
+      findOne: jest.fn(),
+      create: jest.fn((v) => ({ id: 1, ...v })),
+      save: jest.fn((v) => Promise.resolve(v)),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+      count: jest.fn().mockResolvedValue(1),
+      createQueryBuilder: jest.fn(),
+    };
+    watchlistRepo = {
+      find: jest.fn().mockResolvedValue([]),
+    };
+    profileRepo = {
+      findOne: jest.fn(),
+      save: jest.fn((v) => Promise.resolve(v)),
+    };
+    productRepo = {
+      find: jest.fn().mockResolvedValue([]),
+    };
+    documentRepo = {
+      find: jest.fn().mockResolvedValue([]),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        NotificationService,
+        WatchAlertEngine,
+        WeeklyDigestEngine,
+        { provide: getRepositoryToken(Notification), useValue: notificationRepo },
+        { provide: getRepositoryToken(WatchlistItem), useValue: watchlistRepo },
+        { provide: getRepositoryToken(PreferenceProfile), useValue: profileRepo },
+        { provide: getRepositoryToken(FoodProduct), useValue: productRepo },
+        { provide: getRepositoryToken(FoodSafetyDocument), useValue: documentRepo },
+      ],
+    }).compile();
+
+    service = module.get<NotificationService>(NotificationService);
+  });
+
+  describe('notifyWatchersOfProductChange', () => {
+    it('should notify eligible unmuted watchers and deduplicate on sourceRef (Arrange-Act-Assert)', async () => {
+      // Arrange
+      watchlistRepo.find.mockResolvedValue([
+        { userId: 1, productId: 5, isMuted: false, notifyScoreChange: true },
+        { userId: 2, productId: 5, isMuted: false, notifyScoreChange: true },
+        { userId: 3, productId: 5, isMuted: false, notifyScoreChange: false },
+      ]);
+      notificationRepo.find.mockResolvedValue([{ userId: 1 }]);
+
+      // Act
+      const sent = await service.notifyWatchersOfProductChange({
+        productId: 5,
+        type: 'score_change',
+        severity: 'warning',
+        title: 'Score dropped',
+        message: 'Dropped by 12 pts',
+        sourceRef: 'score:5:99',
+      });
+
+      // Assert
+      expect(sent).toBe(1);
+      expect(notificationRepo.save).toHaveBeenCalledTimes(1);
+      const savedBatch = notificationRepo.save.mock.calls[0][0];
+      expect(savedBatch).toHaveLength(1);
+      expect(savedBatch[0].userId).toBe(2);
+    });
+  });
+
+  describe('generateWeeklyDigestForUser', () => {
+    it('should send nothing on empty weeks even when digest is enabled', async () => {
+      // Arrange
+      profileRepo.findOne.mockResolvedValue({
+        id: 1,
+        userId: 5,
+        weeklyDigestEnabled: true,
+      });
+      notificationRepo.find.mockResolvedValue([]);
+
+      // Act
+      const res = await service.generateWeeklyDigestForUser(5, new Date('2026-12-03T12:00:00Z'));
+
+      // Assert
+      expect(res.generated).toBe(false);
+      expect(res.reason).toBe('empty_week');
+      expect(notificationRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('should create a weekly_digest notification when qualifying events exist', async () => {
+      // Arrange
+      const refDate = new Date('2026-12-03T12:00:00Z');
+      profileRepo.findOne.mockResolvedValue({
+        id: 1,
+        userId: 5,
+        weeklyDigestEnabled: true,
+      });
+      notificationRepo.find.mockResolvedValue([
+        {
+          id: 11,
+          productId: 4,
+          type: 'score_change',
+          severity: 'info',
+          title: 'Quality score increased: Oat Drink',
+          createdAt: new Date('2026-12-02T10:00:00Z'),
+        },
+      ]);
+      notificationRepo.findOne.mockResolvedValue(null);
+
+      // Act
+      const res = await service.generateWeeklyDigestForUser(5, refDate);
+
+      // Assert
+      expect(res.generated).toBe(true);
+      expect(res.reason).toBe('sent');
+      expect(notificationRepo.save).toHaveBeenCalled();
+      expect(profileRepo.save).toHaveBeenCalled();
+    });
+  });
+
+  describe('markRead ownership enforcement', () => {
+    it('should throw NotFoundException or ForbiddenException for invalid/other user notifications', async () => {
+      notificationRepo.findOne.mockResolvedValueOnce(null);
+      await expect(service.markRead(5, 100)).rejects.toThrow(NotFoundException);
+
+      notificationRepo.findOne.mockResolvedValueOnce({ id: 2, userId: 88, isRead: false });
+      await expect(service.markRead(5, 2)).rejects.toThrow(ForbiddenException);
+    });
+  });
+});

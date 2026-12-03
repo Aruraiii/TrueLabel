@@ -128,6 +128,9 @@ export class PreferenceService {
     if (dto.activityLevel !== undefined) {
       profile.activityLevel = (dto.activityLevel || null) as any;
     }
+    if (dto.weeklyDigestEnabled !== undefined) {
+      profile.weeklyDigestEnabled = Boolean(dto.weeklyDigestEnabled);
+    }
 
     return this.profileRepo.save(profile);
   }

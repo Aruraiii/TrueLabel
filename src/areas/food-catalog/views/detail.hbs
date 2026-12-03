@@ -188,6 +188,23 @@
       >
         Compare in {{product.category}}
       </a>
+      {{#if (eq user.role 'consumer')}}
+        <form method="POST" action="/personal/watchlist/toggle" class="inline">
+          <input type="hidden" name="_csrf" value="{{csrfToken}}">
+          <input type="hidden" name="productId" value="{{product.id}}">
+          <input type="hidden" name="redirectTo" value="/catalog/product/{{product.id}}">
+          <button
+            type="submit"
+            class="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-md border transition-colors {{#if watchState.isWatching}}border-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100{{else}}border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-emerald-600{{/if}}"
+          >
+            {{#if watchState.isWatching}}
+              <span>Watching{{#if watchState.isMuted}} (Muted){{/if}}</span>
+            {{else}}
+              <span>Watch food</span>
+            {{/if}}
+          </button>
+        </form>
+      {{/if}}
       {{#if isOwner}}
         <a href="/catalog/manage/{{product.id}}/edit" class="min-h-[44px] inline-flex items-center text-xs font-semibold px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
           Edit food details

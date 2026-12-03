@@ -55,10 +55,19 @@
         </a>
 
         {{#if (eq user.role "consumer")}}
-          {{!-- Consumer: Dietary Profile, My Reports, Dashboard --}}
+          {{!-- Consumer: Dietary Profile, Watchlist, Scan History, Alerts, My Reports, Dashboard --}}
           <a href="/personal/profile" class="px-3 py-2 rounded-md hover:text-emerald-700 hover:bg-emerald-50 transition-colors flex items-center gap-1.5 {{#if (eq activeNav 'profile')}}text-emerald-700 bg-emerald-50 font-extrabold{{else}}text-slate-700{{/if}}">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
             Dietary Profile
+          </a>
+          <a href="/personal/watchlist" class="px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'watchlist')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
+            Watchlist
+          </a>
+          <a href="/personal/history" class="px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'history')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
+            Scan History
+          </a>
+          <a href="/personal/notifications" class="px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'notifications')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
+            Alerts
           </a>
           <a href="/community/reports/mine" class="px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'reports')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
             My Reports
@@ -190,6 +199,18 @@
                 <a href="/personal/profile" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
                   My Dietary & Allergen Profile
+                </a>
+                <a href="/personal/watchlist" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
+                  <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+                  Food Watchlist
+                </a>
+                <a href="/personal/history" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
+                  <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+                  Scan &amp; Check History
+                </a>
+                <a href="/personal/notifications" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>
+                  Change Alerts &amp; Digest
                 </a>
                 <a href="/community/reports/mine" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
                   <span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>
@@ -359,13 +380,25 @@
       </a>
 
       {{#if (eq user.role "consumer")}}
-        {{!-- Consumer mobile: Dietary Profile, My Reports, Dashboard --}}
+        {{!-- Consumer mobile: Dietary Profile, Watchlist, Scan History, Alerts, My Reports, Dashboard --}}
         <a href="/personal/profile" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-emerald-100 flex items-center justify-between {{#if (eq activeNav 'profile')}}text-emerald-800 bg-emerald-100 font-extrabold{{else}}bg-emerald-50 text-emerald-800{{/if}}">
           <span class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
             Dietary Profile
           </span>
           <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </a>
+        <a href="/personal/watchlist" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 flex items-center justify-between {{#if (eq activeNav 'watchlist')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">
+          <span>Food Watchlist</span>
+          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </a>
+        <a href="/personal/history" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 flex items-center justify-between {{#if (eq activeNav 'history')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">
+          <span>Scan History</span>
+          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </a>
+        <a href="/personal/notifications" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 flex items-center justify-between {{#if (eq activeNav 'notifications')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">
+          <span>Change Alerts</span>
+          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
         </a>
         <a href="/community/reports/mine" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 flex items-center justify-between {{#if (eq activeNav 'reports')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">
           <span class="flex items-center gap-2">
