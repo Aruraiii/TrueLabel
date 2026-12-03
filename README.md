@@ -22,7 +22,7 @@
   <img src="https://img.shields.io/badge/TypeORM-0.3-FE0803?style=flat-square" alt="TypeORM" />
   <img src="https://img.shields.io/badge/Handlebars-SSR-F0772B?style=flat-square&logo=handlebarsdotjs&logoColor=white" alt="Handlebars SSR" />
   <img src="https://img.shields.io/badge/Tailwind_CSS-Light%20%2F%20Dark-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
-  <img src="https://img.shields.io/badge/Jest-248_tests_passing-C21325?style=flat-square&logo=jest&logoColor=white" alt="Jest Tests" />
+  <img src="https://img.shields.io/badge/Jest-40_unit_%2B_3_E2E_suites-C21325?style=flat-square&logo=jest&logoColor=white" alt="Jest Tests" />
 </p>
 
 <p>
@@ -50,6 +50,7 @@
 | **Live Platform** | [`truelabel.up.railway.app`](https://truelabel.up.railway.app/) | Live production deployment hosted on Railway |
 | **Sprint 1 Video** | [`youtu.be/E8ALHdqVbfQ`](https://youtu.be/E8ALHdqVbfQ) | End-to-end video walkthrough demonstrating all Sprint 1 features |
 | **Food Catalog** | [`/catalog`](https://truelabel.up.railway.app/catalog) | Search packaged foods, inspect nutrition facts, and view 0–100 quality scores |
+| **Food Comparison** | [`/catalog/compare`](https://truelabel.up.railway.app/catalog/compare) | Compare up to 3 same-category foods side by side per 100g/100ml |
 | **Safety Documents Registry** | [`/safety/documents`](https://truelabel.up.railway.app/safety/documents) | Browse verified lab reports and compliance certificates |
 | **Verify Manufacturer Licence** | [`/safety/licence/verify`](https://truelabel.up.railway.app/safety/licence/verify) | Cross-check BSTI, BFSA, FDA, and Halal licences |
 | **Standards & Methodology** | [`/about`](https://truelabel.up.railway.app/about) | Platform scoring methodology and transparency standards |
@@ -88,15 +89,17 @@ Built with **NestJS**, **TypeORM**, **Handlebars (SSR)**, and **PostgreSQL (Supa
 
 ## Core Features
 
-### 1. Food Catalog & Explainable Quality Scoring (`food-catalog`)
-- **Multi-facet Discovery**: Filter packaged products by keyword, category, brand, dietary tags, or direct barcode lookup (`/catalog/barcode/:barcode`).
-- **Explainable 0–100 Quality Score**: Transparent scoring backed by nutrient density, additive hazard tiers (`safe`, `caution`, `warning`), and verified formulation data.
-- **Authentic Nutrition Facts & Ingredient Indexing**: Standardized per-100g and per-serving nutrition panels alongside flagged allergens and E-number/additive explanations.
-- **Manufacturer Catalog Management**: Authenticated manufacturers and admins can register new products, update formulations, and archive listings with strict ownership enforcement.
+### 1. Food Catalog, Rule Analysis, Scoring & Comparison (`food-catalog` & `admin`)
+- **Multi-Facet Discovery (`F01`)**: Filter packaged products by keyword, category, brand, dietary tags, quality score tier (`minScore`), or direct barcode lookup (`/catalog/barcode/:barcode`).
+- **Rule-Based Ingredient, Additive & Allergen Analysis (`F03`)**: Matches declared ingredients and `E-code`/`INS`/`CI` additives against an admin-maintained `FoodRule` registry (`/admin/rules`), explicitly separating rule-verified ingredients from unclassified/unknown ingredients (never assumed safe).
+- **Explainable 0–100 Quality Score (`F04`)**: Computes a reproducible 5-pillar weighted score (ingredient & allergen transparency, nutrition profile, verification, recall/safety incidents, community feedback) with admin-configurable weights (`/admin/scoring`), `FoodScoreSnapshot` audit history, transparent provisional labels, and a statutory quarantine cap on banned foods.
+- **Same-Category Food Comparison (`F05`)**: Side-by-side comparison of up to three foods in the same category (`/catalog/compare` + floating comparison tray) across score pillars, standardized per-100g/100ml nutrition, ingredients, allergens, and certifications, with cross-category comparison blocking.
+- **Authentic Nutrition Facts & Lifecycle Governance**: Interactive per-serving scaler, manufacturer CRUD with ownership checks, and admin ban/reinstate/archive/delete workflows.
 
-### 2. Personalized Allergen & Dietary Profiling (`personal-food`)
-- **Saved Health & Allergen Profiles**: Consumers configure their Big-9 allergens (milk, eggs, fish, shellfish, tree nuts, peanuts, wheat, soy, sesame) and dietary preferences.
-- **Automated Conflict Alerts**: Product pages dynamically highlight personal allergen hazards and dietary mismatches tailored to the signed-in consumer.
+### 2. Personalized Allergen Profiling, Watchlist & Change Alerts (`personal-food`)
+- **Saved Health, Allergen & Metabolic Profiles (`F16` & `N4` Foundation)**: Consumers configure Big-9 allergens, 6 active dietary lifestyles (`Vegan`, `Vegetarian`, `Gluten-Free`, `Dairy-Free`, `Halal`, `Keto`), custom avoided ingredients, per-serving nutrient thresholds, and body metrics (Mifflin-St Jeor BMR/TDEE, macro splits, WHO daily sugar/sodium ceilings, and clinical safe-floor/pediatric advisories).
+- **Automated Conflict Alerts**: Catalog cards, product dossiers, and side-by-side comparisons dynamically highlight personal allergen hazards, dietary mismatches, and nutrition warnings for signed-in consumers.
+- **Watchlist, Scan History & Change Alerts (`F20`)**: Consumers save foods to a watchlist with per-item mute and event preferences (`/personal/watchlist`), revisit timestamped dossier/barcode checks (`/personal/history`), and receive alerts (`/personal/notifications`) for quality score updates, label/ingredient edits, status bans, and consolidated F06 certificate expiries, plus an optional weekly digest (empty weeks send nothing).
 
 ### 3. Food Safety Documents & Licence Verification (`food-safety`)
 - **Compliance Accreditation Uploads**: Food manufacturers submit laboratory analysis reports, ISO/Halal certificates, and statutory compliance filings (`/safety/documents/upload`).
@@ -120,10 +123,10 @@ Built with **NestJS**, **TypeORM**, **Handlebars (SSR)**, and **PostgreSQL (Supa
 | Role | Primary Capabilities | Access Boundaries |
 | :--- | :--- | :--- |
 | **Guest** | Browse catalog, inspect quality scores & nutrition panels, view verified safety documents, verify licences | Read-only; cannot submit reviews, file reports, or save personal profiles |
-| **Consumer** | All guest capabilities + personal dietary/allergen profile, automated hazard warnings, product reviews, safety incident reports | Cannot register/edit products, upload certificates, or moderate complaints |
+| **Consumer** | All guest capabilities + personal dietary/allergen profile, watchlist, scan history, change alerts, side-by-side comparison, product reviews, safety incident reports | Cannot register/edit products, upload certificates, or moderate complaints |
 | **Food Manufacturer** | Register & manage own products, upload compliance certificates, post official replies to product reviews | Cannot edit another brand's products or approve own safety documents |
 | **Safety Inspector** | Audit & approve/reject submitted safety certificates with audit reasons, investigate consumer complaint queue | Cannot upload manufacturer certificates or manage user accounts |
-| **Administrator** | Full system governance, user & role management console, oversight across catalog, documents, and complaints | Full platform administration with enforced validation & CSRF controls |
+| **Administrator** | Full system governance, user & role management console, food rule base (`/admin/rules`), scoring weights (`/admin/scoring`), product ban/reinstate/delete, oversight across documents and complaints | Full platform administration with enforced validation & CSRF controls |
 
 ---
 
@@ -189,18 +192,20 @@ TrueLabel/
 │   ├── areas/
 │   │   ├── home/                       # Landing page, About, Contact, Terms, Privacy, Cache Policy
 │   │   ├── identity/                   # Auth (login/register/logout) & role-specific Dashboards
-│   │   ├── food-catalog/               # Catalog search, barcode lookup, quality scoring, CRUD
-│   │   ├── personal-food/              # Consumer dietary & Big-9 allergen preference profiles
+│   │   ├── food-catalog/               # Catalog search, F03 ingredient analysis, F04 scoring, F05 comparison, CRUD
+│   │   ├── personal-food/              # F16 allergen/diet profile, Mifflin-St Jeor engine, F20 watchlist, history & alerts
 │   │   ├── food-safety/                # Compliance documents, inspector review, licence verification
-│   │   └── community/                  # Credibility-scored reviews, incident reports & photo evidence
-│   ├── shared/views/                   # Main layout, role-tailored navbar, footer, 403 & 404 pages
+│   │   ├── community/                  # Credibility-scored reviews, incident reports & photo evidence
+│   │   └── admin/                      # F03 food rule base (/admin/rules) & F04 scoring weights (/admin/scoring)
+│   ├── shared/views/                   # Main layout, role-tailored navbar, footer, pagination, 403 & 404 pages
 │   └── scripts/seed.ts                 # Standalone CLI database seeder
 ├── database/migrations/                # Versioned SQL migrations for PostgreSQL / Supabase
 ├── public/
 │   ├── css/style.css                   # Custom editorial typography, FDA panel & dark mode system
+│   ├── js/                             # Serving scaler, ingredient inspector HUD, compare tray & cursor scripts
 │   ├── images/                         # Light & dark brand logos, emblem marks, and wordmarks
 │   └── favicon.png                     # Site favicon
-└── test/                               # End-to-end integration test configuration
+└── test/                               # End-to-end integration test suites (catalog, safety, personal-food)
 ```
 
 ---
@@ -294,14 +299,18 @@ Visit **[http://localhost:3000](http://localhost:3000)** in your browser.
 
 ## Testing
 
-TrueLabel maintains a comprehensive unit test suite covering controllers, domain services, DTO validation, credibility algorithms, security guards, exception filters, and dark-mode/brand asset integrity.
+TrueLabel maintains collocated unit test suites and end-to-end integration specs covering controllers, pure domain engines, orchestrator services, DTO validation, credibility and scoring algorithms, security guards, exception filters, and dark-mode/brand asset integrity.
 
 ```bash
+# Run all unit test suites
 npm test
+
+# Run all E2E integration suites
+npm run test:e2e
 ```
 
-- **26 test suites** passing
-- **248 unit tests** passing
+- **40 unit test suites** (`361` unit tests in `src/**/*.spec.ts`)
+- **3 E2E integration test suites** (`test/catalog.e2e-spec.ts`, `test/safety.e2e-spec.ts`, `test/personal-food.e2e-spec.ts`)
 
 ---
 
@@ -313,9 +322,10 @@ npm test
 | **Home** | `GET /`, `/about`, `/contact`, `/terms`, `/privacy`, `/cache-policy` | Public | Landing page & standards documentation |
 | **Auth** | `GET/POST /auth/login`, `GET/POST /auth/register`, `POST /auth/logout` | Public / Auth | Session authentication |
 | **Dashboards** | `GET /dashboard` (`consumer`, `manufacturer`, `inspector`, `admin`) | Role-gated | Role-tailored workspaces & admin user CRUD |
-| **Catalog** | `GET /catalog`, `GET /catalog/product/:id`, `GET /catalog/barcode/:barcode` | Public | Food discovery, scoring & nutrition panels |
-| **Catalog Manage** | `GET/POST /catalog/manage/create`, `/:id/edit`, `/:id/archive` | Manufacturer, Admin | Product lifecycle management |
-| **Personal Food** | `GET/POST /personal/profile` | Authenticated | Dietary preferences & Big-9 allergen alerts |
+| **Catalog** | `GET /catalog`, `GET /catalog/compare`, `GET /catalog/product/:id`, `GET /catalog/barcode/:barcode` | Public | Food discovery, same-category comparison, scoring & nutrition panels |
+| **Catalog Manage** | `GET/POST /catalog/manage/create`, `/:id/edit`, `/:id/archive`, `/:id/ban`, `/:id/unban`, `/:id/delete` | Manufacturer, Admin | Product lifecycle & regulatory ban governance |
+| **Personal Food** | `GET/POST /personal/profile`, `GET/POST /personal/watchlist*`, `GET/POST /personal/history*`, `GET/POST /personal/notifications*` | Consumer, Admin | Dietary preferences, Big-9 allergen alerts, watchlist, scan history & change alerts |
+| **Admin Governance** | `GET/POST /admin/rules*`, `GET/POST /admin/scoring*` | Admin | Manage F03 food rules, trigger recalculation & tune F04 scoring weights |
 | **Food Safety** | `GET /safety/documents`, `GET /safety/licence/verify` | Public | Verified safety registry & licence lookup |
 | **Safety Upload** | `GET/POST /safety/documents/upload` | Manufacturer, Admin | Submit compliance certificates |
 | **Safety Review** | `POST /safety/documents/:id/review` | Inspector, Admin | Audit & approve/reject certificates |

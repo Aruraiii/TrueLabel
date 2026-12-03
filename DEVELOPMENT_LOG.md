@@ -1538,3 +1538,18 @@
    - Skipped duplicate `product_view` logging in `FoodCatalogController.getProductDetail` when returning with `?success=` or `?error=` (e.g., after toggling Watchlist).
    - Added per-user in-flight coalescing in `NotificationService.syncExpiryAlertsForUser` and explicit `createdAt: new Date()` timestamps.
    - Aligned `history.hbs` and `notifications.hbs` sub-navigation pill groups (`shrink-0`) and updated `preference.controller.spec.ts` and `scan-history.service.spec.ts`.
+
+---
+
+### Entry 070 | 2026-12-03 13:35:00 +06:00 | UX Refinement: Streamline Desktop Navbar Across All Roles
+
+**What**: Decluttered `src/shared/views/partials/navbar.hbs` to eliminate multi-line wrapping and congestion in the top desktop navigation bar while preserving full route access in the user account dropdown, mobile drawer, dashboards, and sub-navigation tabs.
+- Kept **6 single-line (`whitespace-nowrap`) primary links** per role:
+  - **Consumer**: `Home`, `Food Catalog`, `Compare`, `Dietary Profile`, `Watchlist` (highlights across Watchlist/History/Alerts), `Dashboard`.
+  - **Manufacturer**: `Home`, `Food Catalog`, `Compare`, `Safety Docs`, `Upload Cert`, `Dashboard`.
+  - **Inspector**: `Home`, `Food Catalog`, `Compare`, `Safety Docs`, `Complaint Queue`, `Dashboard`.
+  - **Admin**: `Home`, `Food Catalog`, `Compare`, `Complaint Queue`, `Food Rules`, `Admin Console`.
+  - **Guest**: `Home`, `Food Catalog`, `Compare`, `Safety Docs`, `Verify Licence`, `About`.
+- Added `Safety Documents` and `Verify Manufacturer Licence` shortcuts inside `#user-menu-dropdown` for Manufacturer/Inspector/Admin roles alongside existing Consumer shortcuts (`Scan & Check History`, `Change Alerts & Digest`, `My Reports`).
+- **Verification**:
+  - `npm test`: **40/40 test suites passed, 361/361 unit tests passed (0 failed, 4.595s)**.
