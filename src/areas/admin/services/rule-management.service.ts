@@ -2,9 +2,13 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { AppCacheService } from '../../../common/cache/app-cache.service';
+import { DOMAIN_EVENTS } from '../../../common/events/domain-events';
 import { FoodRule } from '../models/food-rule.entity';
 import { CreateFoodRuleDto } from '../models/dto/create-food-rule.dto';
 import { SearchFoodRuleDto } from '../models/dto/search-food-rule.dto';
@@ -44,7 +48,17 @@ export class RuleManagementService {
     @InjectRepository(FoodRule)
     private readonly foodRuleRepo: Repository<FoodRule>,
     private readonly catalogService: CatalogService,
+    @Optional() private readonly cache?: AppCacheService,
+    @Optional() private readonly eventEmitter?: EventEmitter2,
   ) {}
+
+  private async emitRulesChanged(ruleId?: number): Promise<void> {
+    if (this.eventEmitter) {
+      this.eventEmitter.emit(DOMAIN_EVENTS.RULES_CHANGED, { ruleId });
+    } else if (this.cache) {
+      await this.cache.handleRulesChanged();
+    }
+  }
 
   /**
    * DB-level paginated search and filtering across administrative food rules.
@@ -243,6 +257,7 @@ export class RuleManagementService {
     });
 
     const saved = await this.foodRuleRepo.save(rule);
+    await this.emitRulesChanged(saved.id);
     const activeRules = await this.getActiveRules();
     const recalculation =
       await this.catalogService.recalculateAllWithRules(activeRules);
@@ -302,6 +317,7 @@ export class RuleManagementService {
     if (dto.isActive !== undefined) rule.isActive = Boolean(dto.isActive);
 
     const saved = await this.foodRuleRepo.save(rule);
+    await this.emitRulesChanged(saved.id);
     const activeRules = await this.getActiveRules();
     const recalculation =
       await this.catalogService.recalculateAllWithRules(activeRules);
@@ -319,6 +335,7 @@ export class RuleManagementService {
     const rule = await this.findById(id);
     rule.isActive = !rule.isActive;
     const saved = await this.foodRuleRepo.save(rule);
+    await this.emitRulesChanged(saved.id);
     const activeRules = await this.getActiveRules();
     const recalculation =
       await this.catalogService.recalculateAllWithRules(activeRules);
@@ -334,6 +351,7 @@ export class RuleManagementService {
   }> {
     await this.findById(id);
     await this.foodRuleRepo.delete(id);
+    await this.emitRulesChanged(id);
     const activeRules = await this.getActiveRules();
     const recalculation =
       await this.catalogService.recalculateAllWithRules(activeRules);
@@ -345,6 +363,7 @@ export class RuleManagementService {
    * Manually trigger full catalog re-evaluation against active FoodRule records.
    */
   async triggerFullRecalculation(): Promise<RuleRecalculationSummary> {
+    await this.emitRulesChanged();
     const activeRules = await this.getActiveRules();
     return this.catalogService.recalculateAllWithRules(activeRules);
   }

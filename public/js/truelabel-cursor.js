@@ -491,15 +491,24 @@
     targets.forEach(mountReticleFollower);
   }
 
-  // Initialize
-  updateCursorStyles();
+  // Initialize on idle to keep FCP/LCP crisp
+  function bootCursor() {
+    updateCursorStyles();
+    initReticleTargets();
+  }
+
+  function scheduleCursorBoot() {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(bootCursor, { timeout: 600 });
+    } else {
+      window.setTimeout(bootCursor, 80);
+    }
+  }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () {
-      initReticleTargets();
-    });
+    document.addEventListener('DOMContentLoaded', scheduleCursorBoot);
   } else {
-    initReticleTargets();
+    scheduleCursorBoot();
   }
 
   // Observe theme mode toggle in real-time

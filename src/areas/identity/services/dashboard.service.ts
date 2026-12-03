@@ -55,27 +55,26 @@ export class DashboardService {
    * Aggregate Consumer Dashboard Data (Feature F16 & F13 Personal Reports)
    */
   async getConsumerDashboardData(userId: number) {
-    const profile = await this.preferenceService.findOrCreate(userId);
-    const { items: recentProducts } = await this.catalogService.searchAndFilter({
-      limit: 6,
-    });
-
-    const evaluatedProducts = recentProducts.map((p) => ({
-      ...p,
-      conflict: this.preferenceService.evaluateProductConflict(profile, p),
-    }));
-
     const [
+      profile,
+      catalogResult,
       allReports,
       watchlistCount,
       scanHistoryCount,
       unreadNotificationsCount,
     ] = await Promise.all([
+      this.preferenceService.findOrCreate(userId),
+      this.catalogService.searchAndFilter({ limit: 6 }),
       this.reportService ? this.reportService.forConsumer(userId) : Promise.resolve([]),
       this.watchlistService ? this.watchlistService.countUserWatchlist(userId) : Promise.resolve(0),
       this.scanHistoryService ? this.scanHistoryService.countUserHistory(userId) : Promise.resolve(0),
       this.notificationService ? this.notificationService.getUnreadCount(userId) : Promise.resolve(0),
     ]);
+
+    const evaluatedProducts = catalogResult.items.map((p) => ({
+      ...p,
+      conflict: this.preferenceService.evaluateProductConflict(profile, p),
+    }));
     const metabolicPlan = this.preferenceService.calculateMetabolicPlan(profile);
 
     return {
@@ -136,22 +135,38 @@ export class DashboardService {
    * Aggregate Inspector Review Queue Data (Feature F06 Audit & F13 Complaint Queue)
    */
   async getInspectorDashboardData() {
-    const stats = await this.documentService.getStatistics();
-    const pendingDocuments = await this.documentService.getDocuments({
-      status: 'pending',
-    });
-    const allDocuments = await this.documentService.getDocuments();
-    const recentDecisions = allDocuments
-      .filter((d) => d.status === 'approved' || d.status === 'rejected')
-      .slice(0, 8);
-    const sampleLicences = await this.documentService.getSampleLicences(6);
+    const [
+      stats,
+      pendingDocuments,
+      approvedPage,
+      rejectedPage,
+      sampleLicences,
+      complaintQueue,
+    ] = await Promise.all([
+      this.documentService.getStatistics(),
+      this.documentService.getDocuments({ status: 'pending' }),
+      typeof this.documentService.getDocumentsPaginated === 'function'
+        ? this.documentService.getDocumentsPaginated({ status: 'approved', page: 1, limit: 8 })
+        : this.documentService.getDocuments({ status: 'approved' }).then((items) => ({ items })),
+      typeof this.documentService.getDocumentsPaginated === 'function'
+        ? this.documentService.getDocumentsPaginated({ status: 'rejected', page: 1, limit: 8 })
+        : this.documentService.getDocuments({ status: 'rejected' }).then((items) => ({ items })),
+      this.documentService.getSampleLicences(6),
+      this.reportService
+        ? this.reportService.getQueueWithStats()
+        : Promise.resolve({
+            reports: [],
+            stats: { total: 0, pending: 0, investigating: 0, resolved: 0, dismissed: 0, batchClusters: 0 },
+          }),
+    ]);
 
-    const complaintQueue = this.reportService
-      ? await this.reportService.getQueueWithStats()
-      : {
-          reports: [],
-          stats: { total: 0, pending: 0, investigating: 0, resolved: 0, dismissed: 0, batchClusters: 0 },
-        };
+    const recentDecisions = [...approvedPage.items, ...rejectedPage.items]
+      .sort((a: any, b: any) => {
+        const ta = a.reviewDate ? new Date(a.reviewDate).getTime() : 0;
+        const tb = b.reviewDate ? new Date(b.reviewDate).getTime() : 0;
+        return tb - ta;
+      })
+      .slice(0, 8);
 
     return {
       stats,

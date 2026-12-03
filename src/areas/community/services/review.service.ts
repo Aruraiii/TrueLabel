@@ -1,9 +1,12 @@
 import {
   BadRequestException, ConflictException, ForbiddenException,
-  Injectable, NotFoundException,
+  Injectable, NotFoundException, Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { AppCacheService } from '../../../common/cache/app-cache.service';
+import { DOMAIN_EVENTS } from '../../../common/events/domain-events';
 import { FoodProduct } from '../../food-catalog/models/food-product.entity';
 import { User } from '../../identity/models/user.entity';
 import { FoodReview } from '../models/food-review.entity';
@@ -53,7 +56,17 @@ export class ReviewService {
     private readonly productRepo: Repository<FoodProduct>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    @Optional() private readonly cache?: AppCacheService,
+    @Optional() private readonly eventEmitter?: EventEmitter2,
   ) {}
+
+  private async emitReviewChanged(productId: number): Promise<void> {
+    if (this.eventEmitter) {
+      this.eventEmitter.emit(DOMAIN_EVENTS.REVIEW_CHANGED, { productId });
+    } else if (this.cache) {
+      await this.cache.handleReviewChanged({ productId });
+    }
+  }
 
   // Feature F11: On-demand credibility-weighted aggregates stay accurate after create, edit, or removal.
   // Hidden reviews are excluded. Overall rating is distinct from the lab-based Food Quality Score.
@@ -90,18 +103,29 @@ export class ReviewService {
 
   // Feature F11: Lightweight product review summary for embedding on Food Catalog detail pages.
   async getProductSummary(productId: number) {
-    const reviews = await this.reviewRepo.find({
-      where: { productId, visibility: 'visible' },
-      relations: ['author'],
-      order: { createdAt: 'DESC' },
-    });
-    const summary = this.computeWeightedSummary(reviews);
-    return {
-      reviewCount: reviews.length,
-      averageRating: summary.averageRating,
-      dimensionAverages: summary.dimensionAverages,
-      recentReviews: reviews.slice(0, 2).map((review) => this.toViewItem(review, null, false)),
+    const loader = async () => {
+      const reviews = await this.reviewRepo.find({
+        where: { productId, visibility: 'visible' },
+        relations: ['author'],
+        order: { createdAt: 'DESC' },
+      });
+      const summary = this.computeWeightedSummary(reviews);
+      return {
+        reviewCount: reviews.length,
+        averageRating: summary.averageRating,
+        dimensionAverages: summary.dimensionAverages,
+        recentReviews: reviews.slice(0, 2).map((review) => this.toViewItem(review, null, false)),
+      };
     };
+
+    if (this.cache) {
+      return this.cache.getOrSet(
+        `product:reviews:summary:${productId}`,
+        5 * 60_000,
+        loader,
+      );
+    }
+    return loader();
   }
 
   // Feature F11: Fetch recent visible consumer reviews across a manufacturer's products for Dashboard visibility.
@@ -139,7 +163,9 @@ export class ReviewService {
       credibilityWeight,
       visibility: 'visible',
     });
-    return this.reviewRepo.save(review);
+    const saved = await this.reviewRepo.save(review);
+    await this.emitReviewChanged(productId);
+    return saved;
   }
 
   // Feature F11: Only the review author may edit an existing review.
@@ -147,13 +173,16 @@ export class ReviewService {
     const review = await this.requireOwnedReview(reviewId, userId);
     this.checkComment(dto.comment);
     Object.assign(review, this.reviewFields(dto));
-    return this.reviewRepo.save(review);
+    const saved = await this.reviewRepo.save(review);
+    await this.emitReviewChanged(saved.productId);
+    return saved;
   }
 
   // Feature F11: Deleting a review immediately removes it from credibility-weighted aggregates.
   async remove(reviewId: number, userId: number) {
     const review = await this.requireOwnedReview(reviewId, userId);
     await this.reviewRepo.remove(review);
+    await this.emitReviewChanged(review.productId);
     return review.productId;
   }
 
@@ -166,6 +195,7 @@ export class ReviewService {
     if (!review) throw new NotFoundException('Review not found');
     const productId = review.productId;
     await this.reviewRepo.remove(review);
+    await this.emitReviewChanged(productId);
     return productId;
   }
 
@@ -181,7 +211,9 @@ export class ReviewService {
     const review = await this.reviewRepo.findOne({ where: { id: reviewId } });
     if (!review) throw new NotFoundException('Review not found');
     review.visibility = visibility;
-    return this.reviewRepo.save(review);
+    const saved = await this.reviewRepo.save(review);
+    await this.emitReviewChanged(saved.productId);
+    return saved;
   }
 
   // Feature F11: Product owner manufacturer or admin may publish an official response.
@@ -202,7 +234,9 @@ export class ReviewService {
     }
     review.manufacturerReply = message.trim();
     review.repliedAt = new Date().toISOString();
-    return this.reviewRepo.save(review);
+    const saved = await this.reviewRepo.save(review);
+    await this.emitReviewChanged(saved.productId);
+    return saved;
   }
 
   private computeWeightedSummary(reviews: FoodReview[]) {

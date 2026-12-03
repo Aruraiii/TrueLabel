@@ -2,6 +2,16 @@ import { SeedLicenceDefinition, SeedDocumentDefinition } from './types';
 
 export const SEED_MANUFACTURER_LICENCES: SeedLicenceDefinition[] = [
   {
+    licenceNumber: 'BSTI-FOOD-2024-001',
+    companyName: 'OatLand Organics Ltd.',
+    authority: 'Bangladesh Standards and Testing Institution',
+    category: 'Plant-Based & Organic Foods',
+    issueDate: '2024-01-01',
+    expiryDate: '2028-12-31',
+    status: 'valid',
+    address: 'Uttara Industrial Park, Dhaka-1230, Bangladesh',
+  },
+  {
     licenceNumber: 'BSTI-DAIRY-2024-0091',
     companyName: 'PureHarvest & Aarong Dairy',
     authority: 'BSTI',

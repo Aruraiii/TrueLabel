@@ -484,5 +484,45 @@ describe('FoodScoreService (Feature F04 Unit Tests)', () => {
         snapshotCount: 6,
       });
     });
+
+    it('uses precomputed scoreBreakdownJson on GET with zero DB writes when weights match and recomputes on weight drift', async () => {
+      const product = makeHealthyProduct();
+      const ingredientReport = analyzer.buildProductAnalysisReport(
+        product.ingredients,
+        [],
+        product.category,
+      );
+      const cachedBreakdown = service.computeScoreBreakdown(
+        {
+          product,
+          ingredientReport,
+          documents: [],
+          licences: [],
+          reviews: [],
+          reports: [],
+        },
+        DEFAULT_SCORING_WEIGHTS,
+      );
+      product.qualityScore = cachedBreakdown.totalScore;
+      product.scoreBreakdownJson = JSON.stringify(cachedBreakdown);
+
+      const fastResult = await service.getCachedOrEvaluateBreakdown(product);
+      expect(fastResult.breakdown.totalScore).toBe(cachedBreakdown.totalScore);
+      expect(productRepo.update).not.toHaveBeenCalled();
+
+      // Drift configured weights -> forces live recompute & read-model sync
+      scoringConfigRepo.findOne.mockResolvedValue({
+        ...baseConfig,
+        ingredientWeight: 40,
+        nutritionWeight: 25,
+      });
+      await service.getCachedOrEvaluateBreakdown(product);
+      expect(productRepo.update).toHaveBeenCalledWith(
+        product.id,
+        expect.objectContaining({
+          scoreBreakdownJson: expect.any(String),
+        }),
+      );
+    });
   });
 });

@@ -1553,3 +1553,28 @@
 - Added `Safety Documents` and `Verify Manufacturer Licence` shortcuts inside `#user-menu-dropdown` for Manufacturer/Inspector/Admin roles alongside existing Consumer shortcuts (`Scan & Check History`, `Change Alerts & Digest`, `My Reports`).
 - **Verification**:
   - `npm test`: **40/40 test suites passed, 361/361 unit tests passed (0 failed, 4.595s)**.
+
+---
+
+### Entry 071 | 2026-12-03 23:26:00 +06:00 | Performance, Resilience & UX Architecture Overhaul
+
+**What**: Eliminated blocking render-path scripts, synchronous Postgres read/write bottlenecks, and multi-hop N+1 query waterfalls with industry-grade caching, read-model precomputation, event-driven invalidation, and progressive offline resilience:
+1. **Asset Pipeline, Compression & Cache Boundaries**:
+   - Replaced the blocking `cdn.tailwindcss.com` JIT compiler in `src/shared/views/layouts/main.hbs` with pre-compiled minified Tailwind CSS (`tailwind.config.js`, `src/styles/tailwind.input.css`, `public/css/tailwind.min.css`, updated `build` script in `package.json`).
+   - Added `defer` to global scripts, moved detail-only scripts (`truelabel-ingredient-inspector.js`, `truelabel-serving-scaler.js`, `truelabel-batch-imprint.js`) into `src/areas/food-catalog/views/detail.hbs`, and deferred reticle DOM styling in `public/js/truelabel-cursor.js`.
+   - Enabled `compression()`, immutable static asset `maxAge` caching (with `no-cache` for `sw.js`/`manifest.json`), `res.locals.assetVersion`, and global `CacheHeadersInterceptor` (`public, max-age=30, stale-while-revalidate=120` for anonymous catalog/home/safety GETs; `private, no-store, no-cache, must-revalidate` for authenticated/session routes).
+2. **Two-Tier Read-Through Cache, Sessions & Event Invalidation**:
+   - Added `AppCacheModule` / `AppCacheService` (`src/common/cache/`), `RedisSessionStore` (optional `REDIS_URL`), and `DOMAIN_EVENTS` (`src/common/events/domain-events.ts`) with `@nestjs/event-emitter` invalidation on product, scoring, rule, safety-document, review, and report mutations.
+   - Configured PostgreSQL pooling (`DB_POOL_MAX`, `synchronize` disabled in production unless `DB_SYNC=true`, in-memory `autoSave: false` for `NODE_ENV === 'test'`) in `src/config/database.config.ts` and created `database/migrations/20261203_performance_indexes.sql`.
+3. **ORM, Read-Model & Parallel Query Optimization**:
+   - Removed `eager: true` cascades on `FoodProduct` (`ingredients`, `nutritionFacts`) and eliminated the Cartesian double `leftJoinAndSelect` in `CatalogService.searchAndFilter`.
+   - Added `scoreBreakdownJson` read-model and `FoodScoreService.getCachedOrEvaluateBreakdown()` (0 DB writes on `GET /catalog/product/:id` unless weights drifted or signals changed), parallelized `FoodCatalogController`, `HomeController`, and `DashboardService` data loading via `Promise.all`, made non-test scan logging non-blocking, and added cooldown guards on `NotificationService.syncExpiryAlertsForUser`.
+   - Added `BSTI-FOOD-2024-001` (`OatLand Organics Ltd.`) to `src/config/seeds/safety-registry.seed.ts` so seeded registries match the licence verification UI examples and F06 E2E test cleanly.
+4. **Optimistic Progressive UI & Grocery-Aisle PWA Fallback**:
+   - Added `Accept: application/json` optimistic JSON handlers in `WatchlistController` and `public/js/truelabel-actions.js` wired cleanly into `detail.hbs`, `watchlist.hbs`, and `notifications.hbs`.
+   - Added `public/manifest.json`, `public/sw.js`, and `public/js/truelabel-offline.js` to store non-sensitive catalog product snapshots in `localStorage` (cleared on logout) without caching private dietary profiles.
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit`: exited `0`.
+  - `npm run build` (`build:css` + `nest build`): exited `0`.
+  - `npm test`: **42/42 test suites passed, 369/369 unit tests passed (0 failed, 6.78s)**.
+  - `DB_TYPE=sqljs npm run test:e2e`: **3/3 E2E suites passed, 20/20 integration tests passed (0 failed, 2.867s)**.

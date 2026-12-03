@@ -189,12 +189,13 @@
         Compare in {{product.category}}
       </a>
       {{#if (eq user.role 'consumer')}}
-        <form method="POST" action="/personal/watchlist/toggle" class="inline">
+        <form method="POST" action="/personal/watchlist/toggle" class="inline" data-optimistic-watch>
           <input type="hidden" name="_csrf" value="{{csrfToken}}">
           <input type="hidden" name="productId" value="{{product.id}}">
           <input type="hidden" name="redirectTo" value="/catalog/product/{{product.id}}">
           <button
             type="submit"
+            data-watching="{{#if watchState.isWatching}}true{{else}}false{{/if}}"
             class="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-md border transition-colors {{#if watchState.isWatching}}border-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100{{else}}border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-emerald-600{{/if}}"
           >
             {{#if watchState.isWatching}}
@@ -1117,3 +1118,13 @@
     }
   </script>
 {{/if}}
+
+<!-- Non-sensitive grocery-aisle offline snapshot -->
+{{#if offlineSnapshotJson}}
+<script id="truelabel-offline-snapshot" type="application/json">{{{offlineSnapshotJson}}}</script>
+{{/if}}
+
+<!-- Product-Dossier-Only Interactive Scripts (Deferred) -->
+<script src="/js/truelabel-ingredient-inspector.js{{#if assetVersion}}?v={{assetVersion}}{{/if}}" defer></script>
+<script src="/js/truelabel-serving-scaler.js{{#if assetVersion}}?v={{assetVersion}}{{/if}}" defer></script>
+<script src="/js/truelabel-batch-imprint.js{{#if assetVersion}}?v={{assetVersion}}{{/if}}" defer></script>

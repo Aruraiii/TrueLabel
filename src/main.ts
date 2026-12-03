@@ -3,20 +3,37 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
+import compression = require('compression');
 import session = require('express-session');
 import hbs = require('hbs');
+import Redis from 'ioredis';
 import { AppModule } from './app.module';
 import { AuthExceptionFilter } from './common/filters/auth-exception.filter';
 import { CsrfGuard } from './common/guards/csrf.guard';
+import { RedisSessionStore } from './common/cache/redis-session.store';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const isProduction = process.env.NODE_ENV === 'production';
+  const assetVersion = process.env.ASSET_VERSION || String(Date.now());
 
   // Trust reverse proxy (Railway, Render, Fly.io, Cloudflare) for HTTPS secure cookies
   app.set('trust proxy', 1);
 
-  // Serve static assets (CSS, images, client scripts)
-  app.useStaticAssets(join(__dirname, '..', 'public'));
+  // HTTP gzip/deflate compression for SSR HTML, CSS, and client JS
+  app.use(compression());
+
+  // Serve static assets with immutable caching; keep sw.js / manifest.json fresh
+  app.useStaticAssets(join(__dirname, '..', 'public'), {
+    maxAge: isProduction ? '365d' : '1h',
+    immutable: isProduction,
+    etag: true,
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('sw.js') || filePath.endsWith('manifest.json')) {
+        res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+      }
+    },
+  });
 
   // Base views directory: src
   app.setBaseViewsDir(join(__dirname, '..', 'src'));
@@ -72,15 +89,33 @@ async function bootstrap() {
   });
 
   // Session & Security Hardening
-  const isProduction = process.env.NODE_ENV === 'production';
   const sessionSecret = process.env.SESSION_SECRET;
   if (!sessionSecret && isProduction) {
     throw new Error('FATAL: SESSION_SECRET environment variable is required in production.');
   }
 
+  let sessionStore: session.Store | undefined;
+  if (process.env.REDIS_URL) {
+    try {
+      const sessionRedis = new Redis(process.env.REDIS_URL, {
+        maxRetriesPerRequest: 1,
+        connectTimeout: 2000,
+        retryStrategy: (times) => (times > 3 ? null : Math.min(times * 250, 1000)),
+      });
+      sessionRedis.on('error', (err) => {
+        console.warn(`[Session] Redis error (${err.message})`);
+      });
+      sessionStore = new RedisSessionStore(sessionRedis);
+      console.log('[Session] RedisStore enabled for persistent distributed sessions.');
+    } catch (err: any) {
+      console.warn(`[Session] RedisStore unavailable, falling back to MemoryStore: ${err?.message || err}`);
+    }
+  }
+
   // Session Middleware
   app.use(
     session({
+      store: sessionStore,
       secret: sessionSecret || 'truelabel_super_secret_session_key_2026',
       resave: false,
       saveUninitialized: false,
@@ -94,7 +129,7 @@ async function bootstrap() {
     }),
   );
 
-  // CSRF token generation and template exposure middleware
+  // CSRF token generation, asset version, and template exposure middleware
   app.use((req: any, res: any, next: any) => {
     if (req.session) {
       if (!req.session.csrfToken) {
@@ -102,6 +137,7 @@ async function bootstrap() {
       }
       res.locals.csrfToken = req.session.csrfToken;
     }
+    res.locals.assetVersion = assetVersion;
     res.locals.enableDemoSwitcher =
       process.env.NODE_ENV !== 'production' || process.env.ENABLE_DEMO_SWITCHER === 'true';
     next();

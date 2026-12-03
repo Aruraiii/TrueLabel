@@ -63,6 +63,10 @@ export class FoodProduct {
   @Column({ type: 'float', default: 75 })
   qualityScore: number;
 
+  // Precomputed F04 breakdown JSON read-model (eliminates recomputation on every GET /catalog/product/:id)
+  @Column({ type: 'text', nullable: true })
+  scoreBreakdownJson?: string | null;
+
   @Column({ default: 1 })
   manufacturerId: number;
 
@@ -71,13 +75,11 @@ export class FoodProduct {
 
   @OneToMany(() => Ingredient, (ingredient) => ingredient.product, {
     cascade: true,
-    eager: true,
   })
   ingredients: Ingredient[];
 
   @OneToMany(() => NutritionFact, (fact) => fact.product, {
     cascade: true,
-    eager: true,
   })
   nutritionFacts: NutritionFact[];
 
