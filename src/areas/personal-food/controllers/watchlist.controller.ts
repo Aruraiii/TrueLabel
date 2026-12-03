@@ -91,6 +91,12 @@ export class WatchlistController {
     return redirectTo;
   }
 
+  private wantsJson(req: Request): boolean {
+    const accept = String(req?.headers?.accept || '');
+    const xRequested = String(req?.headers?.['x-requested-with'] || '');
+    return accept.includes('application/json') || xRequested.toLowerCase() === 'xmlhttprequest';
+  }
+
   private formatTimestamp(dateVal: Date | string | null | undefined): string {
     if (!dateVal) return 'Unknown';
     const d = new Date(dateVal);
@@ -154,6 +160,9 @@ export class WatchlistController {
       req.session.user.id,
       dto.productId,
     );
+    if (this.wantsJson(req)) {
+      return res.json({ ok: true, ...result });
+    }
     const target = this.resolveSafeRedirect(dto.redirectTo, '/personal/watchlist');
     const sep = target.includes('?') ? '&' : '?';
     const msg = encodeURIComponent(
@@ -173,7 +182,10 @@ export class WatchlistController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    await this.watchlistService.toggleMute(req.session.user.id, id);
+    const updated = await this.watchlistService.toggleMute(req.session.user.id, id);
+    if (this.wantsJson(req)) {
+      return res.json({ ok: true, id: updated.id, isMuted: updated.isMuted });
+    }
     return res.redirect('/personal/watchlist?saved=mute');
   }
 
@@ -339,7 +351,10 @@ export class WatchlistController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    await this.notificationService.markRead(req.session.user.id, id);
+    const notif = await this.notificationService.markRead(req.session.user.id, id);
+    if (this.wantsJson(req)) {
+      return res.json({ ok: true, id: notif.id, isRead: notif.isRead });
+    }
     return res.redirect('/personal/notifications');
   }
 
@@ -349,6 +364,9 @@ export class WatchlistController {
   @Post('notifications/read-all')
   async markAllRead(@Req() req: Request, @Res() res: Response) {
     await this.notificationService.markAllRead(req.session.user.id);
+    if (this.wantsJson(req)) {
+      return res.json({ ok: true, unreadCount: 0 });
+    }
     return res.redirect('/personal/notifications?saved=read_all');
   }
 

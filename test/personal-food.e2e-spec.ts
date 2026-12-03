@@ -85,5 +85,23 @@ describe('Personal Food Watchlist, History & Alerts (E2E Integration Test - F20)
       .get('/personal/notifications?digest=empty_week')
       .expect(200);
     expect(inboxRes.text).toContain('empty weeks send nothing');
+
+    // 5. Verify optimistic JSON POST & cache header boundaries
+    const publicRes = await request(app.getHttpServer()).get('/catalog').expect(200);
+    expect(publicRes.headers['cache-control']).toBe(
+      'public, max-age=30, stale-while-revalidate=120',
+    );
+
+    const privateWatchRes = await agent.get('/personal/watchlist').expect(200);
+    expect(privateWatchRes.headers['cache-control']).toBe(
+      'private, no-store, no-cache, must-revalidate',
+    );
+
+    const jsonToggleRes = await agent
+      .post('/personal/watchlist/toggle')
+      .set('Accept', 'application/json')
+      .send({ productId })
+      .expect(201);
+    expect(jsonToggleRes.body).toMatchObject({ ok: true, watching: false });
   });
 });

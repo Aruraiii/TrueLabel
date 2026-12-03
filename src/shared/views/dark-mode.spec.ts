@@ -16,8 +16,12 @@ describe('Dark Mode System Architecture', () => {
       mainLayoutContent = fs.readFileSync(mainLayoutPath, 'utf-8');
     });
 
-    it('should configure Tailwind darkMode using class strategy', () => {
-      expect(mainLayoutContent).toContain("darkMode: 'class'");
+    it('should configure Tailwind darkMode using class strategy and load compiled CSS', () => {
+      const tailwindConfigPath = path.resolve(process.cwd(), 'tailwind.config.js');
+      const tailwindConfigContent = fs.readFileSync(tailwindConfigPath, 'utf-8');
+      expect(tailwindConfigContent).toContain("darkMode: 'class'");
+      expect(mainLayoutContent).toContain('/css/tailwind.min.css');
+      expect(mainLayoutContent).not.toContain('cdn.tailwindcss.com');
     });
 
     it('should include early anti-FOUC theme resolution script in head defaulting to day mode', () => {

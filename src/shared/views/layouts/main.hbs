@@ -6,47 +6,16 @@
   <title>{{title}}</title>
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="apple-touch-icon" href="/favicon.png">
-  
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#047857">
+
   <!-- High-Authority Typography: Bricolage Grotesque (Display), Plus Jakarta Sans (Interface), Geist Mono (Technical Data) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Geist+Mono:wght@400..700&family=Plus+Jakarta+Sans:ital,wght@0,400..800;1,400..800&display=swap" rel="stylesheet">
 
-  <!-- Tailwind CSS via CDN with Custom Typography & Palette Extensions -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-            display: ['"Bricolage Grotesque"', '"Plus Jakarta Sans"', 'sans-serif'],
-            serif: ['"Bricolage Grotesque"', 'Georgia', 'serif'],
-            mono: ['"Geist Mono"', '"JetBrains Mono"', 'ui-monospace', 'monospace'],
-          },
-          colors: {
-            brand: {
-              50: '#ecfdf5',
-              100: '#d1fae5',
-              600: '#059669',
-              700: '#047857',
-              800: '#065f46',
-              900: '#064e3b',
-            },
-            forest: {
-              800: '#166534',
-              900: '#14532d',
-              950: '#052e16',
-            },
-            ink: '#0F172A',
-            hazard: '#BE123C',
-            caution: '#B45309'
-          }
-        }
-      }
-    }
-  </script>
+  <!-- Pre-compiled Production Tailwind CSS (replaces blocking runtime JIT CDN compiler) -->
+  <link rel="stylesheet" href="/css/tailwind.min.css{{#if assetVersion}}?v={{assetVersion}}{{/if}}">
   <!-- Anti-FOUC Early Theme Resolution: Day Mode Default for First-Time Visitors -->
   <script>
     (function() {
@@ -60,7 +29,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css{{#if assetVersion}}?v={{assetVersion}}{{/if}}">
 </head>
 <body class="bg-[#FBFBFB] dark:bg-[#090d16] text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-emerald-100 dark:selection:bg-emerald-950 selection:text-emerald-900 dark:selection:text-emerald-200">
 
@@ -98,13 +67,12 @@
     {{> viva_dock}}
   {{/if}}
 
-  <!-- TrueLabel Clinical Systems & Animation Engines (A90 & Fontsight Synthesis) -->
-  <script src="/js/truelabel-theme-scroll.js"></script>
-  <script src="/js/truelabel-ingredient-inspector.js"></script>
-  <script src="/js/truelabel-serving-scaler.js"></script>
-  <script src="/js/truelabel-batch-imprint.js"></script>
-  <script src="/js/truelabel-compare-tray.js"></script>
-  <script src="/js/truelabel-cursor.js"></script>
+  <!-- TrueLabel Core Global Scripts (Deferred for non-blocking FCP/LCP) -->
+  <script src="/js/truelabel-theme-scroll.js{{#if assetVersion}}?v={{assetVersion}}{{/if}}" defer></script>
+  <script src="/js/truelabel-compare-tray.js{{#if assetVersion}}?v={{assetVersion}}{{/if}}" defer></script>
+  <script src="/js/truelabel-cursor.js{{#if assetVersion}}?v={{assetVersion}}{{/if}}" defer></script>
+  <script src="/js/truelabel-actions.js{{#if assetVersion}}?v={{assetVersion}}{{/if}}" defer></script>
+  <script src="/js/truelabel-offline.js{{#if assetVersion}}?v={{assetVersion}}{{/if}}" defer></script>
 
 </body>
 </html>

@@ -1,0 +1,20 @@
+{
+  "name": "TrueLabel — Food Quality, Safety & Diet",
+  "short_name": "TrueLabel",
+  "start_url": "/catalog",
+  "display": "standalone",
+  "background_color": "#FBFBFB",
+  "theme_color": "#047857",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "64x64",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/logo-mark.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

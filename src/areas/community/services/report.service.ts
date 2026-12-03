@@ -4,6 +4,9 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { AppCacheService } from '../../../common/cache/app-cache.service';
+import { DOMAIN_EVENTS } from '../../../common/events/domain-events';
 import { FoodProduct } from '../../food-catalog/models/food-product.entity';
 import { User } from '../../identity/models/user.entity';
 import { FoodReport, ReportCategory, ReportStatus } from '../models/food-report.entity';
@@ -57,7 +60,17 @@ export class ReportService {
     @Optional()
     @InjectRepository(User)
     private readonly userRepo?: Repository<User>,
+    @Optional() private readonly cache?: AppCacheService,
+    @Optional() private readonly eventEmitter?: EventEmitter2,
   ) {}
+
+  private async emitReportChanged(productId: number, reportId?: number): Promise<void> {
+    if (this.eventEmitter) {
+      this.eventEmitter.emit(DOMAIN_EVENTS.REPORT_CHANGED, { productId, reportId });
+    } else if (this.cache) {
+      await this.cache.handleReportChanged({ productId, reportId });
+    }
+  }
 
   // Feature F13: Verify target product exists and is active before opening complaint form.
   async getProduct(productId: number) {
@@ -102,7 +115,11 @@ export class ReportService {
       status: 'pending',
     });
 
-    if (!photo) return this.reportRepo.save(report);
+    if (!photo) {
+      const saved = await this.reportRepo.save(report);
+      await this.emitReportChanged(productId, saved.id);
+      return saved;
+    }
 
     const mimeType = this.evidenceStorage.validatePhoto(photo);
     const extension =
@@ -119,6 +136,7 @@ export class ReportService {
         byteSize: photo.size,
       });
       await this.evidenceRepo.save(evidence);
+      await this.emitReportChanged(productId, saved.id);
       return saved;
     } catch (error) {
       await this.evidenceStorage.remove(storedPath).catch(() => undefined);
@@ -147,26 +165,33 @@ export class ReportService {
 
   // Feature F13: Fast aggregate complaint telemetry for dashboards without eager multi-table joins.
   async getQuickStats(): Promise<ReportStatistics> {
-    try {
-      const [pending, investigating, resolved, dismissed] = await Promise.all([
-        this.reportRepo.count({ where: { status: 'pending' } }),
-        this.reportRepo.count({ where: { status: 'investigating' } }),
-        this.reportRepo.count({ where: { status: 'resolved' } }),
-        this.reportRepo.count({ where: { status: 'dismissed' } }),
-      ]);
+    const compute = async (): Promise<ReportStatistics> => {
+      try {
+        const [pending, investigating, resolved, dismissed] = await Promise.all([
+          this.reportRepo.count({ where: { status: 'pending' } }),
+          this.reportRepo.count({ where: { status: 'investigating' } }),
+          this.reportRepo.count({ where: { status: 'resolved' } }),
+          this.reportRepo.count({ where: { status: 'dismissed' } }),
+        ]);
 
-      return {
-        total: pending + investigating + resolved + dismissed,
-        pending,
-        investigating,
-        resolved,
-        dismissed,
-        batchClusters: 0,
-      };
-    } catch {
-      const q = await this.getQueueWithStats();
-      return q.stats;
+        return {
+          total: pending + investigating + resolved + dismissed,
+          pending,
+          investigating,
+          resolved,
+          dismissed,
+          batchClusters: 0,
+        };
+      } catch {
+        const q = await this.getQueueWithStats();
+        return q.stats;
+      }
+    };
+
+    if (this.cache) {
+      return this.cache.getOrSet('reports:quick-stats', 5 * 60_000, compute);
     }
+    return compute();
   }
 
   // Feature F13: Filtered inspector/admin complaint docket with telemetry counters.
@@ -228,7 +253,9 @@ export class ReportService {
     const report = await this.reportRepo.findOne({ where: { id } });
     if (!report) throw new NotFoundException('Complaint not found');
     report.status = status;
-    return this.reportRepo.save(report);
+    const saved = await this.reportRepo.save(report);
+    await this.emitReportChanged(saved.productId, saved.id);
+    return saved;
   }
 
   private async requireAuthorizedEvidence(

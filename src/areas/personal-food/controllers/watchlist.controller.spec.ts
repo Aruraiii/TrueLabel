@@ -137,4 +137,34 @@ describe('WatchlistController (Unit Tests)', () => {
     expect(notificationService.generateWeeklyDigestForUser).toHaveBeenCalledWith(5);
     expect(res.redirect).toHaveBeenCalledWith('/personal/notifications?digest=empty_week');
   });
+
+  it('optimistic JSON POST actions return JSON instead of redirecting when Accept: application/json', async () => {
+    const req: any = {
+      session: { user: { id: 5, role: 'consumer' } },
+      headers: { accept: 'application/json' },
+    };
+    const res: any = { json: jest.fn(), redirect: jest.fn() };
+
+    await controller.toggleWatch({ productId: 9 }, req, res);
+    expect(res.json).toHaveBeenCalledWith({
+      ok: true,
+      watching: true,
+      itemId: 1,
+      productName: 'Oat Milk',
+    });
+
+    await controller.toggleMute(1, req, res);
+    expect(res.json).toHaveBeenCalledWith({
+      ok: true,
+      id: 1,
+      isMuted: true,
+    });
+
+    await controller.markRead(1, req, res);
+    expect(res.json).toHaveBeenCalledWith({ ok: true, id: 1, isRead: true });
+
+    await controller.markAllRead(req, res);
+    expect(res.json).toHaveBeenCalledWith({ ok: true, unreadCount: 0 });
+    expect(res.redirect).not.toHaveBeenCalled();
+  });
 });

@@ -42,7 +42,7 @@ export const getDatabaseConfig = (): TypeOrmModuleOptions => {
   if (process.env.DB_TYPE === 'sqlite' || process.env.DB_TYPE === 'sqljs') {
     return {
       type: 'sqljs',
-      autoSave: true,
+      autoSave: process.env.NODE_ENV !== 'test',
       location: process.env.DB_DATABASE || 'truelabel_dev.sqlite',
       entities: ALL_ENTITIES,
       autoLoadEntities: true,
@@ -53,6 +53,11 @@ export const getDatabaseConfig = (): TypeOrmModuleOptions => {
   const databaseUrl = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL;
   const isPostgres = process.env.DB_TYPE === 'postgres' || Boolean(databaseUrl);
 
+  const useSync =
+    process.env.DB_SYNC === 'true' ||
+    (process.env.NODE_ENV !== 'production' && process.env.DB_SYNC !== 'false');
+  const poolMax = Number(process.env.DB_POOL_MAX) || 20;
+
   // Supabase / PostgreSQL Cloud Database — Single Source of Truth
   if (isPostgres && databaseUrl) {
     return {
@@ -61,9 +66,9 @@ export const getDatabaseConfig = (): TypeOrmModuleOptions => {
       ssl: process.env.DB_SSL === 'false' ? false : { rejectUnauthorized: false },
       entities: ALL_ENTITIES,
       autoLoadEntities: true,
-      synchronize: process.env.DB_SYNC !== 'false', // Enabled by default; set DB_SYNC=false to use manual migrations
+      synchronize: useSync, // Disabled automatically in production unless DB_SYNC=true; use database/migrations/
       extra: {
-        max: 10,
+        max: poolMax,
         connectionTimeoutMillis: 10000,
       },
     };
@@ -80,9 +85,9 @@ export const getDatabaseConfig = (): TypeOrmModuleOptions => {
       ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
       entities: ALL_ENTITIES,
       autoLoadEntities: true,
-      synchronize: process.env.DB_SYNC !== 'false',
+      synchronize: useSync,
       extra: {
-        max: 10,
+        max: poolMax,
         connectionTimeoutMillis: 10000,
       },
     };
@@ -91,7 +96,7 @@ export const getDatabaseConfig = (): TypeOrmModuleOptions => {
   // Fallback: sql.js WebAssembly SQLite (offline local test harness only when no DATABASE_URL is set)
   return {
     type: 'sqljs',
-    autoSave: true,
+    autoSave: process.env.NODE_ENV !== 'test',
     location: process.env.DB_DATABASE || 'truelabel_dev.sqlite',
     entities: ALL_ENTITIES,
     autoLoadEntities: true,

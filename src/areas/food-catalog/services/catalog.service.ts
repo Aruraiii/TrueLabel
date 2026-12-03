@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FoodProduct } from '../models/food-product.entity';
 import { Ingredient } from '../models/ingredient.entity';
 import { NutritionFact } from '../models/nutrition-fact.entity';
@@ -23,6 +24,8 @@ import {
 import { FoodScoreService } from './food-score.service';
 import { NotificationService } from '../../personal-food/services/notification.service';
 import { WatchAlertEngine } from '../../personal-food/services/watch-alert.engine';
+import { AppCacheService } from '../../../common/cache/app-cache.service';
+import { DOMAIN_EVENTS } from '../../../common/events/domain-events';
 
 export interface RuleRecalculationSummary {
   productsEvaluated: number;
@@ -60,6 +63,10 @@ export class CatalogService {
     private readonly notificationService?: NotificationService,
     @Optional()
     private readonly watchAlertEngine?: WatchAlertEngine,
+    @Optional()
+    private readonly cache?: AppCacheService,
+    @Optional()
+    private readonly eventEmitter?: EventEmitter2,
   ) {}
 
   private get analyzer(): IngredientAnalyzerService {
@@ -75,15 +82,20 @@ export class CatalogService {
    */
   async getActiveRules(): Promise<FoodRule[]> {
     if (!this.foodRuleRepo) return [];
-    return this.foodRuleRepo.find({
-      where: { isActive: true },
-      order: { id: 'ASC' },
-    });
+    const loader = () =>
+      this.foodRuleRepo!.find({
+        where: { isActive: true },
+        order: { id: 'ASC' },
+      });
+    if (this.cache) {
+      return this.cache.getOrSet('rules:active', 10 * 60_000, loader);
+    }
+    return loader();
   }
 
   /**
    * Search and filter food catalog (Feature F01)
-   * Only active products are visible in discovery.
+   * Eliminates double OneToMany Cartesian joins and caches paginated catalog queries.
    */
   async searchAndFilter(dto: SearchFoodProductDto): Promise<{
     items: FoodProduct[];
@@ -91,63 +103,124 @@ export class CatalogService {
     page: number;
     totalPages: number;
   }> {
-    const page = Math.max(1, dto.page || 1);
-    const limit = Math.max(1, Math.min(50, dto.limit || 12));
-    const skip = (page - 1) * limit;
+    const cacheKey = `catalog:list:${JSON.stringify({
+      q: dto.q || '',
+      category: dto.category || '',
+      tag: dto.tag || '',
+      status: dto.status || 'active',
+      minScore: dto.minScore || '',
+      page: dto.page || 1,
+      limit: dto.limit || 12,
+    })}`;
 
-    const queryBuilder = this.productRepo
-      .createQueryBuilder('product')
-      .leftJoinAndSelect('product.ingredients', 'ingredients')
-      .leftJoinAndSelect('product.nutritionFacts', 'nutritionFacts');
+    const executeSearch = async () => {
+      const page = Math.max(1, dto.page || 1);
+      const limit = Math.max(1, Math.min(50, dto.limit || 12));
+      const skip = (page - 1) * limit;
 
-    if (dto.status && dto.status !== 'all') {
-      queryBuilder.where('product.status = :status', { status: dto.status });
-    } else if (dto.status === 'all') {
-      // Include all lifecycle statuses (active, archived, banned)
-    } else {
-      // Default to active for regular consumer discovery
-      queryBuilder.where('product.status = :status', { status: 'active' });
-    }
+      const queryBuilder = this.productRepo
+        .createQueryBuilder('product')
+        .leftJoinAndSelect('product.ingredients', 'ingredients');
 
-    if (dto.q && dto.q.trim()) {
-      const q = `%${dto.q.trim().toLowerCase()}%`;
-      queryBuilder.andWhere(
-        '(LOWER(product.name) LIKE :q OR LOWER(product.brand) LIKE :q OR product.barcode LIKE :barcodeQ)',
-        { q, barcodeQ: `%${dto.q.trim()}%` },
-      );
-    }
+      if (dto.status && dto.status !== 'all') {
+        queryBuilder.where('product.status = :status', { status: dto.status });
+      } else if (dto.status === 'all') {
+        // Include all lifecycle statuses (active, archived, banned)
+      } else {
+        queryBuilder.where('product.status = :status', { status: 'active' });
+      }
 
-    if (dto.category && dto.category.trim()) {
-      const cat = `%${dto.category.trim().toLowerCase()}%`;
-      queryBuilder.andWhere('LOWER(product.category) LIKE :cat', { cat });
-    }
+      if (dto.q && dto.q.trim()) {
+        const q = `%${dto.q.trim().toLowerCase()}%`;
+        queryBuilder.andWhere(
+          '(LOWER(product.name) LIKE :q OR LOWER(product.brand) LIKE :q OR product.barcode LIKE :barcodeQ)',
+          { q, barcodeQ: `%${dto.q.trim()}%` },
+        );
+      }
 
-    if (dto.tag && dto.tag.trim()) {
-      const tagLower = `%${dto.tag.trim().toLowerCase()}%`;
-      queryBuilder.andWhere('LOWER(product.dietaryTags) LIKE :tag', { tag: tagLower });
-    }
+      if (dto.category && dto.category.trim()) {
+        const cat = `%${dto.category.trim().toLowerCase()}%`;
+        queryBuilder.andWhere('LOWER(product.category) LIKE :cat', { cat });
+      }
 
-    if (
-      dto.minScore !== undefined &&
-      dto.minScore !== null &&
-      !isNaN(Number(dto.minScore)) &&
-      Number(dto.minScore) > 0
-    ) {
-      queryBuilder.andWhere('product.qualityScore >= :minScore', {
-        minScore: Number(dto.minScore),
-      });
-    }
+      if (dto.tag && dto.tag.trim()) {
+        const tagLower = `%${dto.tag.trim().toLowerCase()}%`;
+        queryBuilder.andWhere('LOWER(product.dietaryTags) LIKE :tag', { tag: tagLower });
+      }
 
-    queryBuilder.orderBy('product.createdAt', 'DESC').skip(skip).take(limit);
+      if (
+        dto.minScore !== undefined &&
+        dto.minScore !== null &&
+        !isNaN(Number(dto.minScore)) &&
+        Number(dto.minScore) > 0
+      ) {
+        queryBuilder.andWhere('product.qualityScore >= :minScore', {
+          minScore: Number(dto.minScore),
+        });
+      }
 
-    const [items, total] = await queryBuilder.getManyAndCount();
+      queryBuilder.orderBy('product.createdAt', 'DESC').skip(skip).take(limit);
 
-    return {
-      items,
-      total,
-      page,
-      totalPages: Math.ceil(total / limit) || 1,
+      const [items, total] = await queryBuilder.getManyAndCount();
+
+      // Batch-load nutritionFacts separately for only the paginated IDs to avoid Cartesian joins
+      if (
+        items.length > 0 &&
+        this.nutritionRepo &&
+        typeof this.nutritionRepo.createQueryBuilder === 'function'
+      ) {
+        const productIds = items.map((p) => p.id).filter(Boolean);
+        if (productIds.length > 0) {
+          const rawFacts = await this.nutritionRepo
+            .createQueryBuilder('nf')
+            .select([
+              'nf.id AS id',
+              'nf.nutrient AS nutrient',
+              'nf.amountPer100g AS amount_per_100g',
+              'nf.amountPerServing AS amount_per_serving',
+              'nf.unit AS unit',
+              'nf.productId AS product_id',
+            ])
+            .where('nf.productId IN (:...productIds)', { productIds })
+            .getRawMany();
+
+          const factsByProd = new Map<number, any[]>();
+          for (const row of rawFacts) {
+            const pid = Number(row.product_id);
+            const arr = factsByProd.get(pid) || [];
+            arr.push({
+              id: Number(row.id),
+              nutrient: row.nutrient,
+              amountPer100g: Number(row.amount_per_100g),
+              amountPerServing:
+                row.amount_per_serving !== null && row.amount_per_serving !== undefined
+                  ? Number(row.amount_per_serving)
+                  : null,
+              unit: row.unit,
+            });
+            factsByProd.set(pid, arr);
+          }
+
+          for (const prod of items) {
+            if (!prod.nutritionFacts || prod.nutritionFacts.length === 0) {
+              prod.nutritionFacts = factsByProd.get(prod.id) || [];
+            }
+          }
+        }
+      }
+
+      return {
+        items,
+        total,
+        page,
+        totalPages: Math.ceil(total / limit) || 1,
+      };
     };
+
+    if (this.cache) {
+      return this.cache.getOrSet(cacheKey, 60_000, executeSearch);
+    }
+    return executeSearch();
   }
 
   /**
@@ -164,17 +237,27 @@ export class CatalogService {
   /**
    * Find product by ID with full details (Feature F01)
    */
-  async findById(id: number): Promise<FoodProduct> {
-    const product = await this.productRepo.findOne({
-      where: { id },
-      relations: ['ingredients', 'nutritionFacts'],
-    });
+  async findById(
+    id: number,
+    options?: { bypassCache?: boolean },
+  ): Promise<FoodProduct> {
+    const loader = async () => {
+      const product = await this.productRepo.findOne({
+        where: { id },
+        relations: ['ingredients', 'nutritionFacts'],
+      });
 
-    if (!product) {
-      throw new NotFoundException(`Food product with ID ${id} not found`);
+      if (!product) {
+        throw new NotFoundException(`Food product with ID ${id} not found`);
+      }
+
+      return product;
+    };
+
+    if (this.cache && !options?.bypassCache) {
+      return this.cache.getOrSet(`product:dossier:${id}`, 5 * 60_000, loader);
     }
-
-    return product;
+    return loader();
   }
 
   /**
@@ -285,6 +368,15 @@ export class CatalogService {
       });
     }
 
+    if (this.eventEmitter) {
+      this.eventEmitter.emit(DOMAIN_EVENTS.PRODUCT_CHANGED, {
+        productId: savedProduct.id,
+        reason: 'create',
+      });
+    } else if (this.cache) {
+      await this.cache.handleProductChanged({ productId: savedProduct.id, reason: 'create' });
+    }
+
     return savedProduct;
   }
 
@@ -297,7 +389,7 @@ export class CatalogService {
     dto: Partial<CreateFoodProductDto>,
     user: { id: number; role: string },
   ): Promise<FoodProduct> {
-    const product = await this.findById(id);
+    const product = await this.findById(id, { bypassCache: true });
 
     if (user.role === 'manufacturer' && product.manufacturerId !== user.id) {
       throw new ForbiddenException(
@@ -414,6 +506,15 @@ export class CatalogService {
         title: `Label or ingredients updated: ${saved.name}`,
         message: `${saved.name} (${saved.brand}) had its declared ingredients or nutrition facts updated. Review the product dossier for changes.`,
       });
+    }
+
+    if (this.eventEmitter) {
+      this.eventEmitter.emit(DOMAIN_EVENTS.PRODUCT_CHANGED, {
+        productId: saved.id,
+        reason: 'update',
+      });
+    } else if (this.cache) {
+      await this.cache.handleProductChanged({ productId: saved.id, reason: 'update' });
     }
 
     return saved;
@@ -591,6 +692,14 @@ export class CatalogService {
         });
       }
     }
+    if (this.eventEmitter) {
+      this.eventEmitter.emit(DOMAIN_EVENTS.PRODUCT_CHANGED, {
+        productId: saved.id,
+        reason: 'archive',
+      });
+    } else if (this.cache) {
+      await this.cache.handleProductChanged({ productId: saved.id, reason: 'archive' });
+    }
     return saved;
   }
 
@@ -641,6 +750,14 @@ export class CatalogService {
         });
       }
     }
+    if (this.eventEmitter) {
+      this.eventEmitter.emit(DOMAIN_EVENTS.PRODUCT_CHANGED, {
+        productId: saved.id,
+        reason: 'ban',
+      });
+    } else if (this.cache) {
+      await this.cache.handleProductChanged({ productId: saved.id, reason: 'ban' });
+    }
     return saved;
   }
 
@@ -684,6 +801,14 @@ export class CatalogService {
         });
       }
     }
+    if (this.eventEmitter) {
+      this.eventEmitter.emit(DOMAIN_EVENTS.PRODUCT_CHANGED, {
+        productId: saved.id,
+        reason: 'unban',
+      });
+    } else if (this.cache) {
+      await this.cache.handleProductChanged({ productId: saved.id, reason: 'unban' });
+    }
     return saved;
   }
 
@@ -711,12 +836,18 @@ export class CatalogService {
     }
 
     await this.productRepo.delete(id);
+    if (this.eventEmitter) {
+      this.eventEmitter.emit(DOMAIN_EVENTS.PRODUCT_DELETED, { productId: id });
+    } else if (this.cache) {
+      await this.cache.handleProductDeleted({ productId: id });
+    }
   }
 
   /**
    * Fast aggregate counts of product lifecycle statuses via indexed SQL COUNT (Feature F01)
    */
   async countAll(): Promise<{ active: number; archived: number; banned: number; total: number }> {
+    const compute = async () => {
     try {
       if (typeof this.productRepo.createQueryBuilder === 'function') {
         const qb = this.productRepo.createQueryBuilder('product');
@@ -751,6 +882,12 @@ export class CatalogService {
       this.productRepo.count({ where: { status: 'banned' } }),
     ]);
     return { active, archived, banned, total: active + archived + banned };
+    };
+
+    if (this.cache) {
+      return this.cache.getOrSet('catalog:counts', 5 * 60_000, compute);
+    }
+    return compute();
   }
 
   /**

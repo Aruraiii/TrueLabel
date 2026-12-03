@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { FoodProduct } from '../models/food-product.entity';
 import { NutritionFact } from '../models/nutrition-fact.entity';
 import { FoodRule } from '../../admin/models/food-rule.entity';
@@ -16,6 +17,13 @@ import { FoodReview } from '../../community/models/food-review.entity';
 import { FoodReport } from '../../community/models/food-report.entity';
 import { NotificationService } from '../../personal-food/services/notification.service';
 import { WatchAlertEngine } from '../../personal-food/services/watch-alert.engine';
+import { AppCacheService } from '../../../common/cache/app-cache.service';
+import {
+  DOMAIN_EVENTS,
+  DocumentChangedEvent,
+  ReportChangedEvent,
+  ReviewChangedEvent,
+} from '../../../common/events/domain-events';
 
 export type ScoreComponentKey =
   | 'ingredient'
@@ -161,6 +169,10 @@ export class FoodScoreService {
     private readonly notificationService?: NotificationService,
     @Optional()
     private readonly watchAlertEngine?: WatchAlertEngine,
+    @Optional()
+    private readonly cache?: AppCacheService,
+    @Optional()
+    private readonly eventEmitter?: EventEmitter2,
   ) {}
 
   private get analyzer(): IngredientAnalyzerService {
@@ -187,21 +199,28 @@ export class FoodScoreService {
       } as ScoringConfig;
     }
 
-    let config = await this.scoringConfigRepo.findOne({
-      where: { configKey: 'default' },
-    });
-
-    if (!config) {
-      config = this.scoringConfigRepo.create({
-        configKey: 'default',
-        ...DEFAULT_SCORING_WEIGHTS,
-        updatedBy: null,
-        notes: 'Default 5-component TrueLabel methodology weights',
+    const loader = async () => {
+      let config = await this.scoringConfigRepo!.findOne({
+        where: { configKey: 'default' },
       });
-      config = await this.scoringConfigRepo.save(config);
-    }
 
-    return config;
+      if (!config) {
+        config = this.scoringConfigRepo!.create({
+          configKey: 'default',
+          ...DEFAULT_SCORING_WEIGHTS,
+          updatedBy: null,
+          notes: 'Default 5-component TrueLabel methodology weights',
+        });
+        config = await this.scoringConfigRepo!.save(config);
+      }
+
+      return config;
+    };
+
+    if (this.cache) {
+      return this.cache.getOrSet('scoring:config', 10 * 60_000, loader);
+    }
+    return loader();
   }
 
   /**
@@ -369,10 +388,17 @@ export class FoodScoreService {
     const activeRules =
       suppliedRules ??
       (this.foodRuleRepo
-        ? await this.foodRuleRepo.find({
-            where: { isActive: true },
-            order: { id: 'ASC' },
-          })
+        ? await (this.cache
+            ? this.cache.getOrSet('rules:active', 10 * 60_000, () =>
+                this.foodRuleRepo!.find({
+                  where: { isActive: true },
+                  order: { id: 'ASC' },
+                }),
+              )
+            : this.foodRuleRepo.find({
+                where: { isActive: true },
+                order: { id: 'ASC' },
+              }))
         : []);
 
     const config = suppliedConfig ?? (await this.getActiveConfig());
@@ -383,7 +409,13 @@ export class FoodScoreService {
             where: { manufacturerId: product.manufacturerId },
           })
         : Promise.resolve([]),
-      this.licenceRepo ? this.licenceRepo.find() : Promise.resolve([]),
+      this.licenceRepo
+        ? this.cache
+            ? this.cache.getOrSet('licences:all', 10 * 60_000, () =>
+                this.licenceRepo!.find(),
+              )
+            : this.licenceRepo.find()
+        : Promise.resolve([]),
       this.reviewRepo
         ? this.reviewRepo.find({
             where: { productId: product.id, visibility: 'visible' },
@@ -446,18 +478,23 @@ export class FoodScoreService {
       config,
     );
 
+    const serializedBreakdown = JSON.stringify(breakdown);
     let updatedProductScore = false;
     if (
       this.productRepo &&
-      Number(product.qualityScore) !== breakdown.totalScore
+      (Number(product.qualityScore) !== breakdown.totalScore ||
+        product.scoreBreakdownJson !== serializedBreakdown)
     ) {
+      updatedProductScore = Number(product.qualityScore) !== breakdown.totalScore;
       product.qualityScore = breakdown.totalScore;
+      product.scoreBreakdownJson = serializedBreakdown;
       await this.productRepo.update(product.id, {
         qualityScore: breakdown.totalScore,
+        scoreBreakdownJson: serializedBreakdown,
       });
-      updatedProductScore = true;
     } else {
       product.qualityScore = breakdown.totalScore;
+      product.scoreBreakdownJson = serializedBreakdown;
     }
 
     let snapshotCreated = false;
@@ -519,6 +556,76 @@ export class FoodScoreService {
       updatedProductScore,
       snapshotCreated,
     };
+  }
+
+  /**
+   * Read-only fast path for GET /catalog/product/:id:
+   * Uses the precomputed `scoreBreakdownJson` read-model when available (0 DB writes)
+   * and falls back to `evaluateAndSyncProduct` only when unpopulated or weights drifted.
+   */
+  async getCachedOrEvaluateBreakdown(product: FoodProduct): Promise<{
+    breakdown: FoodScoreBreakdown;
+    history: ScoreHistoryViewItem[];
+    config: ScoringWeights;
+  }> {
+    const config = await this.getActiveConfig();
+    if (product.scoreBreakdownJson) {
+      try {
+        const parsed = JSON.parse(product.scoreBreakdownJson) as FoodScoreBreakdown;
+        const weightsMatch =
+          parsed?.weights &&
+          parsed.weights.ingredientWeight === config.ingredientWeight &&
+          parsed.weights.nutritionWeight === config.nutritionWeight &&
+          parsed.weights.verificationWeight === config.verificationWeight &&
+          parsed.weights.recallWeight === config.recallWeight &&
+          parsed.weights.communityWeight === config.communityWeight;
+        if (weightsMatch && Number(parsed.totalScore) === Number(product.qualityScore)) {
+          const history = await this.getProductScoreHistory(product.id, 8);
+          return { breakdown: parsed, history, config };
+        }
+      } catch {
+        // Fall through to fresh evaluation if malformed JSON
+      }
+    }
+
+    const synced = await this.evaluateAndSyncProduct(product, {
+      trigger: 'signal_sync',
+      suppliedConfig: config,
+    });
+    return {
+      breakdown: synced.breakdown,
+      history: synced.history,
+      config: synced.config,
+    };
+  }
+
+  @OnEvent(DOMAIN_EVENTS.REVIEW_CHANGED)
+  async invalidateProductScoreOnReview(payload: ReviewChangedEvent): Promise<void> {
+    if (this.productRepo && payload?.productId) {
+      await this.productRepo
+        .update(payload.productId, { scoreBreakdownJson: null })
+        .catch(() => undefined);
+    }
+  }
+
+  @OnEvent(DOMAIN_EVENTS.REPORT_CHANGED)
+  async invalidateProductScoreOnReport(payload: ReportChangedEvent): Promise<void> {
+    if (this.productRepo && payload?.productId) {
+      await this.productRepo
+        .update(payload.productId, { scoreBreakdownJson: null })
+        .catch(() => undefined);
+    }
+  }
+
+  @OnEvent(DOMAIN_EVENTS.DOCUMENT_CHANGED)
+  async invalidateManufacturerScoresOnDocument(
+    payload: DocumentChangedEvent,
+  ): Promise<void> {
+    if (this.productRepo && payload?.manufacturerId) {
+      await this.productRepo
+        .update({ manufacturerId: payload.manufacturerId }, { scoreBreakdownJson: null })
+        .catch(() => undefined);
+    }
   }
 
   /**
@@ -673,12 +780,20 @@ export class FoodScoreService {
       else if (breakdown.tierNumber === 2) tierCounts.tier2++;
       else tierCounts.tier3++;
 
-      if (Number(product.qualityScore) !== breakdown.totalScore) {
+      const serialized = JSON.stringify(breakdown);
+      if (
+        Number(product.qualityScore) !== breakdown.totalScore ||
+        product.scoreBreakdownJson !== serialized
+      ) {
+        if (Number(product.qualityScore) !== breakdown.totalScore) {
+          productsUpdated++;
+        }
         await this.productRepo.update(product.id, {
           qualityScore: breakdown.totalScore,
+          scoreBreakdownJson: serialized,
         });
         product.qualityScore = breakdown.totalScore;
-        productsUpdated++;
+        product.scoreBreakdownJson = serialized;
       }
 
       if (this.snapshotRepo) {
@@ -695,6 +810,14 @@ export class FoodScoreService {
 
     if (this.snapshotRepo && snapshotsToCreate.length > 0) {
       await this.snapshotRepo.save(snapshotsToCreate);
+    }
+
+    if (this.eventEmitter) {
+      this.eventEmitter.emit(DOMAIN_EVENTS.SCORING_CHANGED, {
+        reason: trigger === 'weight_update' ? 'weights_updated' : 'recalculate_all',
+      });
+    } else if (this.cache) {
+      await this.cache.handleScoringChanged();
     }
 
     return {
@@ -727,33 +850,75 @@ export class FoodScoreService {
       };
     }
 
-    const [products, snapshotCount] = await Promise.all([
-      this.productRepo.find({ select: ['id', 'qualityScore'] }),
-      this.snapshotRepo ? this.snapshotRepo.count() : Promise.resolve(0),
-    ]);
+    const computeStats = async () => {
+      try {
+        if (typeof this.productRepo!.createQueryBuilder === 'function') {
+          const qb = this.productRepo!.createQueryBuilder('p');
+          if (typeof qb.getRawOne === 'function') {
+            const [agg, snapshotCount] = await Promise.all([
+              qb
+                .select('COUNT(*)', 'total')
+                .addSelect('AVG(p.qualityScore)', 'avg_score')
+                .addSelect('SUM(CASE WHEN p.qualityScore >= 80 THEN 1 ELSE 0 END)', 'tier1')
+                .addSelect(
+                  'SUM(CASE WHEN p.qualityScore >= 60 AND p.qualityScore < 80 THEN 1 ELSE 0 END)',
+                  'tier2',
+                )
+                .addSelect('SUM(CASE WHEN p.qualityScore < 60 THEN 1 ELSE 0 END)', 'tier3')
+                .getRawOne(),
+              this.snapshotRepo ? this.snapshotRepo.count() : Promise.resolve(0),
+            ]);
+            if (agg) {
+              const total = parseInt(agg.total, 10) || 0;
+              const avgRaw = parseFloat(agg.avg_score);
+              return {
+                total,
+                averageScore: Number.isFinite(avgRaw) ? Math.round(avgRaw * 10) / 10 : 0,
+                tier1: parseInt(agg.tier1, 10) || 0,
+                tier2: parseInt(agg.tier2, 10) || 0,
+                tier3: parseInt(agg.tier3, 10) || 0,
+                snapshotCount,
+              };
+            }
+          }
+        }
+      } catch {
+        // Fallback for mocked Jest repos
+      }
 
-    let tier1 = 0;
-    let tier2 = 0;
-    let tier3 = 0;
-    let sum = 0;
+      const [products, snapshotCount] = await Promise.all([
+        this.productRepo!.find({ select: ['id', 'qualityScore'] }),
+        this.snapshotRepo ? this.snapshotRepo.count() : Promise.resolve(0),
+      ]);
 
-    for (const p of products) {
-      const score = Number(p.qualityScore) || 0;
-      sum += score;
-      if (score >= 80) tier1++;
-      else if (score >= 60) tier2++;
-      else tier3++;
-    }
+      let tier1 = 0;
+      let tier2 = 0;
+      let tier3 = 0;
+      let sum = 0;
 
-    return {
-      total: products.length,
-      averageScore:
-        products.length > 0 ? Math.round((sum / products.length) * 10) / 10 : 0,
-      tier1,
-      tier2,
-      tier3,
-      snapshotCount,
+      for (const p of products) {
+        const score = Number(p.qualityScore) || 0;
+        sum += score;
+        if (score >= 80) tier1++;
+        else if (score >= 60) tier2++;
+        else tier3++;
+      }
+
+      return {
+        total: products.length,
+        averageScore:
+          products.length > 0 ? Math.round((sum / products.length) * 10) / 10 : 0,
+        tier1,
+        tier2,
+        tier3,
+        snapshotCount,
+      };
     };
+
+    if (this.cache) {
+      return this.cache.getOrSet('scoring:tiers', 5 * 60_000, computeStats);
+    }
+    return computeStats();
   }
 
   private scoreIngredientPillar(

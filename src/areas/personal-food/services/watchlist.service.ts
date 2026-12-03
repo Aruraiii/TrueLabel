@@ -3,9 +3,11 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { AppCacheService } from '../../../common/cache/app-cache.service';
 import { WatchlistItem } from '../models/watchlist-item.entity';
 import { FoodProduct } from '../../food-catalog/models/food-product.entity';
 import {
@@ -55,6 +57,7 @@ export class WatchlistService {
     private readonly watchlistRepo: Repository<WatchlistItem>,
     @InjectRepository(FoodProduct)
     private readonly productRepo: Repository<FoodProduct>,
+    @Optional() private readonly cache?: AppCacheService,
   ) {}
 
   /**
@@ -200,6 +203,9 @@ export class WatchlistService {
       notifyCertExpiry: true,
     });
     const saved = await this.watchlistRepo.save(created);
+    if (this.cache) {
+      await this.cache.del(`notif:expiry-synced:${userId}`);
+    }
     return { watching: true, itemId: saved.id, productName: product.name };
   }
 

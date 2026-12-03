@@ -21,32 +21,35 @@ export class HomeController {
   @Get()
   @Render('areas/home/views/index')
   async getHomePage(@Req() req: Request) {
-    // 1. Fetch featured food products from catalog (top 4 items)
-    const { items: featuredProducts, total: totalProducts } =
-      await this.catalogService.searchAndFilter({ limit: 4 });
+    const user = req.session?.user || null;
 
-    // 2. Fetch safety documents, scoring weights & compliance statistics
-    const [docStats, sampleLicences, filterOptions, scoringConfig] = await Promise.all([
+    // Execute all homepage data & user-specific lookups in a single concurrent wave
+    const [
+      catalogPage,
+      docStats,
+      sampleLicences,
+      filterOptions,
+      scoringConfig,
+      userProfile,
+      userDocs,
+    ] = await Promise.all([
+      this.catalogService.searchAndFilter({ limit: 4 }),
       this.documentService.getStatistics(),
       this.documentService.getSampleLicences(6),
       this.catalogService.getFilterOptions(),
-      this.foodScoreService ? this.foodScoreService.getActiveConfig() : Promise.resolve(null),
+      this.foodScoreService
+        ? this.foodScoreService.getActiveConfig()
+        : Promise.resolve(null),
+      user?.role === 'consumer'
+        ? this.preferenceService.findByUserId(user.id)
+        : Promise.resolve(null),
+      user && (user.role === 'manufacturer' || user.role === 'admin')
+        ? this.documentService.getDocuments({ manufacturerId: user.id })
+        : Promise.resolve([]),
     ]);
 
-    // 3. User session & personalized health profile evaluation
-    const user = req.session?.user || null;
-    let userProfile = null;
-    let manufacturerDocsCount = 0;
-
-    if (user) {
-      if (user.role === 'consumer') {
-        userProfile = await this.preferenceService.findByUserId(user.id);
-      }
-      if (user.role === 'manufacturer' || user.role === 'admin') {
-        const userDocs = await this.documentService.getDocuments({ manufacturerId: user.id });
-        manufacturerDocsCount = userDocs.length;
-      }
-    }
+    const { items: featuredProducts, total: totalProducts } = catalogPage;
+    const manufacturerDocsCount = userDocs.length;
 
     // Annotate featured items with user's allergen/dietary conflict status
     const annotatedFeatured = featuredProducts.map((prod) => {

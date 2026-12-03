@@ -7,6 +7,9 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Like, MoreThanOrEqual, Repository } from 'typeorm';
+import { OnEvent } from '@nestjs/event-emitter';
+import { AppCacheService } from '../../../common/cache/app-cache.service';
+import { DOMAIN_EVENTS } from '../../../common/events/domain-events';
 import {
   Notification,
   NotificationSeverity,
@@ -70,6 +73,7 @@ export class NotificationService {
     private readonly documentRepo: Repository<FoodSafetyDocument>,
     @Optional() private readonly watchAlertEngine?: WatchAlertEngine,
     @Optional() private readonly weeklyDigestEngine?: WeeklyDigestEngine,
+    @Optional() private readonly cache?: AppCacheService,
   ) {}
 
   private get alertEngine(): WatchAlertEngine {
@@ -231,16 +235,39 @@ export class NotificationService {
     userId: number,
     referenceDate: Date = new Date(),
   ): Promise<number> {
+    if (this.cache) {
+      const recentlySynced = await this.cache.get<boolean>(
+        `notif:expiry-synced:${userId}`,
+      );
+      if (recentlySynced) {
+        return 0;
+      }
+    }
+
     const existingSync = this.syncInFlight.get(userId);
     if (existingSync) {
       return existingSync;
     }
 
-    const work = this.executeExpirySyncForUser(userId, referenceDate).finally(() => {
-      this.syncInFlight.delete(userId);
-    });
+    const work = this.executeExpirySyncForUser(userId, referenceDate)
+      .then(async (count) => {
+        if (this.cache) {
+          await this.cache.set(`notif:expiry-synced:${userId}`, true, 5 * 60_000);
+        }
+        return count;
+      })
+      .finally(() => {
+        this.syncInFlight.delete(userId);
+      });
     this.syncInFlight.set(userId, work);
     return work;
+  }
+
+  @OnEvent(DOMAIN_EVENTS.DOCUMENT_CHANGED)
+  async clearExpirySyncCooldown(): Promise<void> {
+    if (this.cache) {
+      await this.cache.delByPrefix('notif:expiry-synced:');
+    }
   }
 
   private async executeExpirySyncForUser(

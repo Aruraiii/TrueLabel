@@ -4,9 +4,13 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { AppCacheService } from '../../../common/cache/app-cache.service';
+import { DOMAIN_EVENTS } from '../../../common/events/domain-events';
 import {
   FoodSafetyDocument,
   DocumentStatus,
@@ -79,6 +83,8 @@ export class DocumentService {
     private readonly documentRepo: Repository<FoodSafetyDocument>,
     @InjectRepository(ManufacturerLicence)
     private readonly licenceRepo: Repository<ManufacturerLicence>,
+    @Optional() private readonly cache?: AppCacheService,
+    @Optional() private readonly eventEmitter?: EventEmitter2,
   ) {}
 
   /**
@@ -112,7 +118,21 @@ export class DocumentService {
       notes: dto.notes ? dto.notes.trim() : null,
     });
 
-    return await this.documentRepo.save(document);
+    const saved = await this.documentRepo.save(document);
+    if (this.eventEmitter) {
+      this.eventEmitter.emit(DOMAIN_EVENTS.DOCUMENT_CHANGED, {
+        documentId: saved.id,
+        manufacturerId: saved.manufacturerId,
+        status: saved.status,
+      });
+    } else if (this.cache) {
+      await this.cache.handleDocumentChanged({
+        documentId: saved.id,
+        manufacturerId: saved.manufacturerId,
+        status: saved.status,
+      });
+    }
+    return saved;
   }
 
   /**
@@ -156,7 +176,21 @@ export class DocumentService {
       document.notes = dto.notes.trim();
     }
 
-    return await this.documentRepo.save(document);
+    const saved = await this.documentRepo.save(document);
+    if (this.eventEmitter) {
+      this.eventEmitter.emit(DOMAIN_EVENTS.DOCUMENT_CHANGED, {
+        documentId: saved.id,
+        manufacturerId: saved.manufacturerId,
+        status: saved.status,
+      });
+    } else if (this.cache) {
+      await this.cache.handleDocumentChanged({
+        documentId: saved.id,
+        manufacturerId: saved.manufacturerId,
+        status: saved.status,
+      });
+    }
+    return saved;
   }
 
   /**
@@ -339,35 +373,42 @@ export class DocumentService {
    * Aggregate statistics for dashboard summary
    */
   async getStatistics(): Promise<DocumentStatistics> {
-    const all = await this.documentRepo.find({
-      select: ['id', 'status', 'expiryDate'],
-    });
-    const now = new Date();
+    const computeStats = async (): Promise<DocumentStatistics> => {
+      const all = await this.documentRepo.find({
+        select: ['id', 'status', 'expiryDate'],
+      });
+      const now = new Date();
 
-    let pending = 0;
-    let approved = 0;
-    let rejected = 0;
-    let expiringSoon = 0;
+      let pending = 0;
+      let approved = 0;
+      let rejected = 0;
+      let expiringSoon = 0;
 
-    for (const doc of all) {
-      if (doc.status === 'pending') pending++;
-      if (doc.status === 'approved') approved++;
-      if (doc.status === 'rejected') rejected++;
+      for (const doc of all) {
+        if (doc.status === 'pending') pending++;
+        if (doc.status === 'approved') approved++;
+        if (doc.status === 'rejected') rejected++;
 
-      const exp = new Date(doc.expiryDate);
-      const diffDays = Math.ceil((exp.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-      if (diffDays >= 0 && diffDays <= 30) {
-        expiringSoon++;
+        const exp = new Date(doc.expiryDate);
+        const diffDays = Math.ceil((exp.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        if (diffDays >= 0 && diffDays <= 30) {
+          expiringSoon++;
+        }
       }
-    }
 
-    return {
-      total: all.length,
-      pending,
-      approved,
-      rejected,
-      expiringSoon,
+      return {
+        total: all.length,
+        pending,
+        approved,
+        rejected,
+        expiringSoon,
+      };
     };
+
+    if (this.cache) {
+      return this.cache.getOrSet('safety:stats', 5 * 60_000, computeStats);
+    }
+    return computeStats();
   }
 
   /**

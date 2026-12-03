@@ -62,6 +62,7 @@ export function configureE2eApp(app: INestApplication): void {
   );
 
   app.use((req: any, res: any, next: any) => {
+    res.locals.assetVersion = 'test';
     if (req.session) {
       if (!req.session.csrfToken) {
         req.session.csrfToken = crypto.randomBytes(32).toString('hex');

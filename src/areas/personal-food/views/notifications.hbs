@@ -29,7 +29,7 @@
       >
         <span>Alerts</span>
         {{#if (gt unreadCount 0)}}
-          <span class="px-1.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-rose-600 text-white">{{unreadCount}}</span>
+          <span data-unread-badge class="px-1.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-rose-600 text-white">{{unreadCount}}</span>
         {{/if}}
       </a>
     </div>
@@ -131,11 +131,11 @@
   {{#if items.length}}
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-200 dark:divide-slate-800">
       {{#each items}}
-        <div class="p-4 sm:p-5 flex flex-col md:flex-row md:items-start justify-between gap-4 {{#unless this.isRead}}bg-emerald-50/30 dark:bg-emerald-950/10{{/unless}}">
+        <div data-notif-row class="p-4 sm:p-5 flex flex-col md:flex-row md:items-start justify-between gap-4 {{#unless this.isRead}}bg-emerald-50/30 dark:bg-emerald-950/10{{/unless}}">
           <div class="space-y-1.5 min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               {{#unless this.isRead}}
-                <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                <span data-unread-dot class="w-2 h-2 rounded-full bg-emerald-600"></span>
               {{/unless}}
               <span class="px-2 py-0.5 rounded text-[11px] font-semibold border {{#if (eq this.severity 'critical')}}bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800{{else if (eq this.severity 'warning')}}bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800{{else}}bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700{{/if}}">
                 {{this.typeLabel}}
@@ -159,7 +159,7 @@
               </a>
             {{/if}}
             {{#unless this.isRead}}
-              <form method="POST" action="/personal/notifications/{{this.id}}/read">
+              <form method="POST" action="/personal/notifications/{{this.id}}/read" data-optimistic-read>
                 <input type="hidden" name="_csrf" value="{{../csrfToken}}">
                 <button
                   type="submit"

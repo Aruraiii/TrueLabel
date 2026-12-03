@@ -1,6 +1,11 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { CacheModule } from '@nestjs/cache-manager';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { getDatabaseConfig } from './config/database.config';
+import { AppCacheModule } from './common/cache/app-cache.module';
+import { CacheHeadersInterceptor } from './common/interceptors/cache-headers.interceptor';
 import { IdentityModule } from './areas/identity/identity.module';
 import { FoodCatalogModule } from './areas/food-catalog/food-catalog.module';
 import { PersonalFoodModule } from './areas/personal-food/personal-food.module';
@@ -29,6 +34,13 @@ import { FoodRule } from './areas/admin/models/food-rule.entity';
 
 @Module({
   imports: [
+    EventEmitterModule.forRoot(),
+    CacheModule.register({
+      isGlobal: true,
+      ttl: 60_000,
+      max: 500,
+    }),
+    AppCacheModule,
     TypeOrmModule.forRoot(getDatabaseConfig()),
     TypeOrmModule.forFeature([
       User,
@@ -57,6 +69,12 @@ import { FoodRule } from './areas/admin/models/food-rule.entity';
     AdminModule,
     HomeModule,
   ],
-  providers: [SeedService],
+  providers: [
+    SeedService,
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: CacheHeadersInterceptor,
+    },
+  ],
 })
 export class AppModule {}
