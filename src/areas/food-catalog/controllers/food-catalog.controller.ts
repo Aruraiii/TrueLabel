@@ -416,7 +416,7 @@ export class FoodCatalogController {
         );
       }
 
-      if (this.scanHistoryService) {
+      if (this.scanHistoryService && !success && !error) {
         let resultStatus: ScanResultStatus = 'safe';
         let summaryText = `Checked ${product.name}; clear against saved profile.`;
         if (product.status === 'banned') {

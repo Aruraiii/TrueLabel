@@ -6,7 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, MoreThanOrEqual, Repository } from 'typeorm';
+import { In, Like, MoreThanOrEqual, Repository } from 'typeorm';
 import {
   Notification,
   NotificationSeverity,
@@ -55,6 +55,7 @@ export interface WeeklyDigestRunResult {
 export class NotificationService {
   private _fallbackAlertEngine?: WatchAlertEngine;
   private _fallbackDigestEngine?: WeeklyDigestEngine;
+  private readonly syncInFlight = new Map<number, Promise<number>>();
 
   constructor(
     @InjectRepository(Notification)
@@ -230,6 +231,22 @@ export class NotificationService {
     userId: number,
     referenceDate: Date = new Date(),
   ): Promise<number> {
+    const existingSync = this.syncInFlight.get(userId);
+    if (existingSync) {
+      return existingSync;
+    }
+
+    const work = this.executeExpirySyncForUser(userId, referenceDate).finally(() => {
+      this.syncInFlight.delete(userId);
+    });
+    this.syncInFlight.set(userId, work);
+    return work;
+  }
+
+  private async executeExpirySyncForUser(
+    userId: number,
+    referenceDate: Date = new Date(),
+  ): Promise<number> {
     const watchers = await this.watchlistRepo.find({
       where: { userId, isMuted: false, notifyCertExpiry: true },
     });
@@ -264,38 +281,52 @@ export class NotificationService {
     const signals = this.alertEngine.evaluateDocumentExpiries(docs, referenceDate, 30);
     if (signals.length === 0) return 0;
 
-    const productsByMfg = new Map<number, Array<{ id: number; name: string }>>();
-    for (const prod of products) {
-      const list = productsByMfg.get(prod.manufacturerId) || [];
-      list.push({ id: prod.id, name: prod.name });
-      productsByMfg.set(prod.manufacturerId, list);
+    // Group signals by manufacturer so each watched product receives at most one consolidated alert
+    const signalsByMfg = new Map<number, typeof signals>();
+    for (const sig of signals) {
+      const list = signalsByMfg.get(sig.manufacturerId) || [];
+      list.push(sig);
+      signalsByMfg.set(sig.manufacturerId, list);
     }
 
     const candidateRefs: string[] = [];
     const candidatePayloads: Array<{
       productId: number;
-      productName: string;
+      title: string;
       sourceRef: string;
       severity: NotificationSeverity;
       message: string;
     }> = [];
 
-    for (const sig of signals) {
-      const mfgProducts = productsByMfg.get(sig.manufacturerId) || [];
-      for (const prod of mfgProducts) {
-        const ref = `${sig.sourceRef}:u${userId}:p${prod.id}`;
-        candidateRefs.push(ref);
-        candidatePayloads.push({
-          productId: prod.id,
-          productName: prod.name,
-          sourceRef: ref,
-          severity: sig.severity,
-          message: sig.message,
-        });
-      }
+    for (const prod of products) {
+      const mfgSignals = signalsByMfg.get(prod.manufacturerId) || [];
+      const summary = this.alertEngine.summarizeProductExpirySignals(
+        userId,
+        prod.id,
+        prod.name,
+        mfgSignals,
+      );
+      if (!summary) continue;
+
+      candidateRefs.push(summary.sourceRef);
+      candidatePayloads.push({
+        productId: prod.id,
+        title: summary.title,
+        sourceRef: summary.sourceRef,
+        severity: summary.severity,
+        message: summary.message,
+      });
     }
 
     if (candidateRefs.length === 0) return 0;
+
+    // Clean up legacy ungrouped per-document expiry alerts for this user
+    if (typeof this.notificationRepo.delete === 'function') {
+      await this.notificationRepo.delete({
+        userId,
+        sourceRef: Like('doc_expiry:%'),
+      });
+    }
 
     const existing = await this.notificationRepo.find({
       where: { sourceRef: In(candidateRefs) },
@@ -311,11 +342,12 @@ export class NotificationService {
           productId: c.productId,
           type: 'cert_expiry',
           severity: c.severity,
-          title: `Certification expiry alert: ${c.productName}`,
+          title: c.title,
           message: c.message,
           linkUrl: `/catalog/product/${c.productId}`,
           isRead: false,
           sourceRef: c.sourceRef,
+          createdAt: new Date(),
         }),
       );
 

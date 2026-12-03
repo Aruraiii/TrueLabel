@@ -92,49 +92,65 @@ export class WatchlistService {
     const rows = await qb
       .select([
         'watch.id AS watch_id',
-        'watch.userId AS watch_userId',
-        'watch.productId AS watch_productId',
-        'watch.isMuted AS watch_isMuted',
-        'watch.notifyScoreChange AS watch_notifyScoreChange',
-        'watch.notifyLabelChange AS watch_notifyLabelChange',
-        'watch.notifyRecall AS watch_notifyRecall',
-        'watch.notifyCertExpiry AS watch_notifyCertExpiry',
-        'watch.createdAt AS watch_createdAt',
-        'watch.updatedAt AS watch_updatedAt',
+        'watch.userId AS watch_user_id',
+        'watch.productId AS watch_product_id',
+        'watch.isMuted AS watch_is_muted',
+        'watch.notifyScoreChange AS watch_notify_score_change',
+        'watch.notifyLabelChange AS watch_notify_label_change',
+        'watch.notifyRecall AS watch_notify_recall',
+        'watch.notifyCertExpiry AS watch_notify_cert_expiry',
+        'watch.createdAt AS watch_created_at',
+        'watch.updatedAt AS watch_updated_at',
         'product.id AS product_id',
         'product.name AS product_name',
         'product.brand AS product_brand',
         'product.category AS product_category',
         'product.barcode AS product_barcode',
-        'product.qualityScore AS product_qualityScore',
+        'product.qualityScore AS product_quality_score',
         'product.status AS product_status',
-        'product.manufacturerId AS product_manufacturerId',
+        'product.manufacturerId AS product_manufacturer_id',
       ])
       .orderBy('watch.createdAt', 'DESC')
       .offset(skip)
       .limit(limit)
       .getRawMany();
 
+    const toBool = (val: any): boolean =>
+      val === true || val === 1 || val === '1' || val === 'true';
+
+    const toNum = (val: any, fallback = 0): number => {
+      const n = Number(val);
+      return Number.isFinite(n) ? n : fallback;
+    };
+
     const items: WatchlistRowView[] = rows.map((r) => ({
-      id: Number(r.watch_id),
-      userId: Number(r.watch_userId),
-      productId: Number(r.watch_productId),
-      isMuted: Boolean(r.watch_isMuted),
-      notifyScoreChange: Boolean(r.watch_notifyScoreChange),
-      notifyLabelChange: Boolean(r.watch_notifyLabelChange),
-      notifyRecall: Boolean(r.watch_notifyRecall),
-      notifyCertExpiry: Boolean(r.watch_notifyCertExpiry),
-      createdAt: r.watch_createdAt,
-      updatedAt: r.watch_updatedAt,
+      id: toNum(r.watch_id),
+      userId: toNum(r.watch_user_id ?? r.watch_userId),
+      productId: toNum(r.watch_product_id ?? r.watch_productId),
+      isMuted: toBool(r.watch_is_muted ?? r.watch_isMuted),
+      notifyScoreChange: toBool(
+        r.watch_notify_score_change ?? r.watch_notifyScoreChange,
+      ),
+      notifyLabelChange: toBool(
+        r.watch_notify_label_change ?? r.watch_notifyLabelChange,
+      ),
+      notifyRecall: toBool(r.watch_notify_recall ?? r.watch_notifyRecall),
+      notifyCertExpiry: toBool(
+        r.watch_notify_cert_expiry ?? r.watch_notifyCertExpiry,
+      ),
+      createdAt: r.watch_created_at ?? r.watch_createdAt,
+      updatedAt: r.watch_updated_at ?? r.watch_updatedAt,
       product: {
-        id: Number(r.product_id),
+        id: toNum(r.product_id),
         name: r.product_name,
         brand: r.product_brand,
         category: r.product_category,
         barcode: r.product_barcode,
-        qualityScore: Number(r.product_qualityScore),
+        qualityScore: toNum(r.product_quality_score ?? r.product_qualityScore),
         status: r.product_status,
-        manufacturerId: Number(r.product_manufacturerId),
+        manufacturerId: toNum(
+          r.product_manufacturer_id ?? r.product_manufacturerId,
+        ),
       },
     }));
 

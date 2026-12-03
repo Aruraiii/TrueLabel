@@ -35,10 +35,12 @@ export interface PaginatedScanHistoryResult {
   hasPrevPage: boolean;
 }
 
-const DEDUP_WINDOW_MS = 30 * 1000;
+const DEDUP_WINDOW_MS = 2 * 60 * 1000;
 
 @Injectable()
 export class ScanHistoryService {
+  private readonly inFlightScans = new Map<string, Promise<FoodScanHistory>>();
+
   constructor(
     @InjectRepository(FoodScanHistory)
     private readonly historyRepo: Repository<FoodScanHistory>,
@@ -46,9 +48,23 @@ export class ScanHistoryService {
 
   /**
    * Persist a product check / barcode scan / batch check with timestamp and result.
-   * Suppresses duplicate inserts within a 30-second window for identical status & check type.
+   * Coalesces concurrent identical requests and suppresses duplicate inserts within 2 minutes.
    */
   async recordScan(input: RecordScanInput): Promise<FoodScanHistory> {
+    const lockKey = `${input.userId}:${input.barcode}:${input.checkType}`;
+    const existingFlight = this.inFlightScans.get(lockKey);
+    if (existingFlight) {
+      return existingFlight;
+    }
+
+    const work = this.persistScanWithDedup(input).finally(() => {
+      this.inFlightScans.delete(lockKey);
+    });
+    this.inFlightScans.set(lockKey, work);
+    return work;
+  }
+
+  private async persistScanWithDedup(input: RecordScanInput): Promise<FoodScanHistory> {
     const latest = await this.historyRepo.findOne({
       where: {
         userId: input.userId,
@@ -58,15 +74,24 @@ export class ScanHistoryService {
       order: { checkedAt: 'DESC', id: 'DESC' },
     });
 
+    const nowMs = Date.now();
+    const latestEpochMs =
+      latest?.checkedAtEpoch !== undefined && latest?.checkedAtEpoch !== null
+        ? Number(latest.checkedAtEpoch)
+        : latest?.checkedAt
+          ? new Date(latest.checkedAt).getTime()
+          : NaN;
+
     if (
       latest &&
       latest.resultStatus === input.resultStatus &&
-      latest.checkedAt &&
-      Date.now() - new Date(latest.checkedAt).getTime() < DEDUP_WINDOW_MS
+      Number.isFinite(latestEpochMs) &&
+      nowMs - latestEpochMs < DEDUP_WINDOW_MS
     ) {
       return latest;
     }
 
+    const now = new Date(nowMs);
     const entry = this.historyRepo.create({
       userId: input.userId,
       productId: input.productId,
@@ -78,6 +103,8 @@ export class ScanHistoryService {
       qualityScoreSnapshot:
         input.qualityScoreSnapshot !== undefined ? input.qualityScoreSnapshot : null,
       summaryText: input.summaryText,
+      checkedAtEpoch: nowMs,
+      checkedAt: now,
     });
 
     return this.historyRepo.save(entry);

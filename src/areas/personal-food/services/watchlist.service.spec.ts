@@ -125,23 +125,23 @@ describe('WatchlistService (Unit Tests)', () => {
         getRawMany: jest.fn().mockResolvedValue([
           {
             watch_id: 7,
-            watch_userId: 10,
-            watch_productId: 5,
-            watch_isMuted: false,
-            watch_notifyScoreChange: true,
-            watch_notifyLabelChange: true,
-            watch_notifyRecall: true,
-            watch_notifyCertExpiry: true,
-            watch_createdAt: new Date('2026-12-01'),
-            watch_updatedAt: new Date('2026-12-01'),
+            watch_user_id: 10,
+            watch_product_id: 5,
+            watch_is_muted: false,
+            watch_notify_score_change: true,
+            watch_notify_label_change: true,
+            watch_notify_recall: true,
+            watch_notify_cert_expiry: false,
+            watch_created_at: new Date('2026-12-01'),
+            watch_updated_at: new Date('2026-12-01'),
             product_id: 5,
             product_name: 'Pure Oat Milk',
             product_brand: 'OatLand',
             product_category: 'Dairy & Plant Milks',
             product_barcode: '12345',
-            product_qualityScore: 88,
+            product_quality_score: 88,
             product_status: 'active',
-            product_manufacturerId: 2,
+            product_manufacturer_id: 2,
           },
         ]),
       };
@@ -153,6 +153,9 @@ describe('WatchlistService (Unit Tests)', () => {
       // Assert
       expect(res.total).toBe(1);
       expect(res.items[0].product.name).toBe('Pure Oat Milk');
+      expect(res.items[0].product.qualityScore).toBe(88);
+      expect(res.items[0].notifyScoreChange).toBe(true);
+      expect(res.items[0].notifyCertExpiry).toBe(false);
       expect(qb.offset).toHaveBeenCalledWith(0);
       expect(qb.limit).toHaveBeenCalledWith(10);
     });

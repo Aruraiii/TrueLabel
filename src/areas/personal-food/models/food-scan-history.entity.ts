@@ -49,6 +49,9 @@ export class FoodScanHistory {
   @Column({ type: 'text' })
   summaryText: string;
 
+  @Column({ type: 'float', nullable: true })
+  checkedAtEpoch?: number;
+
   @Index()
   @CreateDateColumn()
   checkedAt: Date;

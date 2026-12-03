@@ -26,6 +26,7 @@ describe('NotificationService (Unit Tests)', () => {
       create: jest.fn((v) => ({ id: 1, ...v })),
       save: jest.fn((v) => Promise.resolve(v)),
       update: jest.fn().mockResolvedValue({ affected: 1 }),
+      delete: jest.fn().mockResolvedValue({ affected: 0 }),
       count: jest.fn().mockResolvedValue(1),
       createQueryBuilder: jest.fn(),
     };
@@ -145,6 +146,51 @@ describe('NotificationService (Unit Tests)', () => {
 
       notificationRepo.findOne.mockResolvedValueOnce({ id: 2, userId: 88, isRead: false });
       await expect(service.markRead(5, 2)).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('syncExpiryAlertsForUser', () => {
+    it('should consolidate multiple expired documents into one alert per watched product', async () => {
+      // Arrange
+      watchlistRepo.find.mockResolvedValue([
+        { userId: 5, productId: 36, isMuted: false, notifyCertExpiry: true },
+      ]);
+      productRepo.find.mockResolvedValue([
+        { id: 36, name: '100% Pure Indigenous Raw Honey', manufacturerId: 2 },
+      ]);
+      documentRepo.find.mockResolvedValue([
+        {
+          id: 1,
+          manufacturerId: 2,
+          documentType: 'halal',
+          certificateNumber: 'HALAL-1',
+          issuer: 'Islamic Foundation',
+          expiryDate: '2026-02-01',
+          status: 'approved',
+        },
+        {
+          id: 2,
+          manufacturerId: 2,
+          documentType: 'iso22000',
+          certificateNumber: 'ISO-2',
+          issuer: 'SGS',
+          expiryDate: '2026-05-09',
+          status: 'approved',
+        },
+      ]);
+      notificationRepo.find.mockResolvedValue([]);
+
+      // Act
+      const created = await service.syncExpiryAlertsForUser(5, new Date('2026-12-03T00:00:00Z'));
+
+      // Assert
+      expect(created).toBe(1);
+      expect(notificationRepo.delete).toHaveBeenCalled();
+      expect(notificationRepo.save).toHaveBeenCalledTimes(1);
+      const saved = notificationRepo.save.mock.calls[0][0];
+      expect(saved).toHaveLength(1);
+      expect(saved[0].productId).toBe(36);
+      expect(saved[0].message).toContain('2 safety certificates');
     });
   });
 });

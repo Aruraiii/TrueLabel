@@ -150,4 +150,46 @@ describe('WatchAlertEngine (Pure Domain Unit Tests)', () => {
       expect(signals[1].daysRemaining).toBe(-5);
     });
   });
+
+  describe('summarizeProductExpirySignals', () => {
+    it('should consolidate multiple expiry signals for one product into a single notification', () => {
+      // Arrange
+      const refDate = new Date('2026-12-03T00:00:00Z');
+      const signals = engine.evaluateDocumentExpiries(
+        [
+          {
+            id: 1,
+            manufacturerId: 10,
+            documentType: 'halal',
+            certificateNumber: 'HAL-001',
+            issuer: 'Islamic Foundation',
+            expiryDate: '2026-02-01',
+            status: 'approved',
+          },
+          {
+            id: 2,
+            manufacturerId: 10,
+            documentType: 'iso22000',
+            certificateNumber: 'ISO-002',
+            issuer: 'SGS',
+            expiryDate: '2026-12-15',
+            status: 'approved',
+          },
+        ],
+        refDate,
+        30,
+      );
+
+      // Act
+      const summary = engine.summarizeProductExpirySignals(5, 36, 'Raw Honey', signals);
+
+      // Assert
+      expect(summary).not.toBeNull();
+      expect(summary?.severity).toBe('critical');
+      expect(summary?.sourceRef).toMatch(/^cert_summary:u5:p36:/);
+      expect(summary?.message).toContain('2 safety certificates');
+      expect(summary?.message).toContain('HAL-001');
+      expect(summary?.message).toContain('ISO-002');
+    });
+  });
 });

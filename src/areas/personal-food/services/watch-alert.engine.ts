@@ -1,5 +1,6 @@
 // Feature F20: Pure Watchlist Alert Evaluation Engine (Zero DB Dependencies)
 import { Injectable } from '@nestjs/common';
+import * as crypto from 'crypto';
 import { WatchlistItem } from '../models/watchlist-item.entity';
 import {
   NotificationSeverity,
@@ -272,6 +273,65 @@ export class WatchAlertEngine {
     }
 
     return signals;
+  }
+
+  /**
+   * Consolidate multiple certificate expiry signals for a single watched product
+   * into one concise notification payload so the user's inbox is never flooded.
+   */
+  summarizeProductExpirySignals(
+    userId: number,
+    productId: number,
+    productName: string,
+    signals: CertExpirySignal[],
+  ): {
+    sourceRef: string;
+    severity: NotificationSeverity;
+    title: string;
+    message: string;
+  } | null {
+    if (!signals || signals.length === 0) return null;
+
+    const sorted = [...signals].sort((a, b) => a.sourceId - b.sourceId);
+    const hasExpired = sorted.some((s) => s.daysRemaining < 0);
+    const severity: NotificationSeverity = hasExpired ? 'critical' : 'warning';
+
+    const fingerprintInput = sorted
+      .map((s) => `${s.sourceKind}:${s.sourceId}:${s.expiryDate}:${s.daysRemaining < 0 ? 'exp' : 'soon'}`)
+      .join('|');
+    const digest = crypto
+      .createHash('sha1')
+      .update(fingerprintInput)
+      .digest('hex')
+      .slice(0, 16);
+
+    if (sorted.length === 1) {
+      return {
+        sourceRef: `cert_summary:u${userId}:p${productId}:${digest}`,
+        severity,
+        title: `Certification expiry alert: ${productName}`,
+        message: sorted[0].message,
+      };
+    }
+
+    const expiredCount = sorted.filter((s) => s.daysRemaining < 0).length;
+    const expiringCount = sorted.length - expiredCount;
+    const statusParts: string[] = [];
+    if (expiredCount > 0) statusParts.push(`${expiredCount} expired`);
+    if (expiringCount > 0) statusParts.push(`${expiringCount} expiring within 30 days`);
+
+    const preview = sorted
+      .slice(0, 3)
+      .map((s) => `${s.identifier} (${s.daysRemaining < 0 ? `expired ${s.expiryDate}` : `expires ${s.expiryDate}`})`)
+      .join('; ');
+    const overflow = sorted.length > 3 ? `; +${sorted.length - 3} more` : '';
+
+    return {
+      sourceRef: `cert_summary:u${userId}:p${productId}:${digest}`,
+      severity,
+      title: `Certification expiry alert: ${productName}`,
+      message: `${sorted.length} safety certificates linked to this product's manufacturer (${statusParts.join(', ')}): ${preview}${overflow}.`,
+    };
   }
 
   private toUtcMidnight(d: Date): number {

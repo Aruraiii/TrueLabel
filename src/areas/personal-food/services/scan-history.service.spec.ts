@@ -53,15 +53,16 @@ describe('ScanHistoryService (Unit Tests)', () => {
       expect(saved.resultStatus).toBe('safe');
     });
 
-    it('should suppress rapid duplicate insert within 30s with identical status', async () => {
-      // Arrange
+    it('should suppress rapid duplicate insert using timezone-safe checkedAtEpoch within 2 minutes', async () => {
+      // Arrange: simulate Postgres timestamp shifted by 6 hours while checkedAtEpoch is current
       const recent = {
         id: 42,
         userId: 5,
         barcode: '7394376311482',
         checkType: 'product_view',
         resultStatus: 'safe',
-        checkedAt: new Date(),
+        checkedAtEpoch: Date.now() - 10_000,
+        checkedAt: new Date(Date.now() - 6 * 60 * 60 * 1000),
       };
       historyRepo.findOne.mockResolvedValue(recent);
 
@@ -79,6 +80,37 @@ describe('ScanHistoryService (Unit Tests)', () => {
       // Assert
       expect(result).toEqual(recent);
       expect(historyRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('should coalesce concurrent identical recordScan calls into a single insert', async () => {
+      // Arrange
+      historyRepo.findOne.mockResolvedValue(null);
+
+      // Act
+      const [first, second] = await Promise.all([
+        service.recordScan({
+          userId: 5,
+          productId: 12,
+          barcode: '7394376311482',
+          productName: 'Oat Drink',
+          checkType: 'product_view',
+          resultStatus: 'safe',
+          summaryText: 'Clear',
+        }),
+        service.recordScan({
+          userId: 5,
+          productId: 12,
+          barcode: '7394376311482',
+          productName: 'Oat Drink',
+          checkType: 'product_view',
+          resultStatus: 'safe',
+          summaryText: 'Clear',
+        }),
+      ]);
+
+      // Assert
+      expect(first).toEqual(second);
+      expect(historyRepo.save).toHaveBeenCalledTimes(1);
     });
   });
 
