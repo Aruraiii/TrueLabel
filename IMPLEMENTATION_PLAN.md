@@ -113,132 +113,187 @@ flowchart TD
 
 ---
 
-## 3. Sprint Roadmap & Phased Execution
+## 3. Current Progress & Sprint Roadmap
 
-To maximize delivery and deliver immediate business utility, we prioritize **High Business Value Features First** in Sprint 1, establishing solid foundations for gradual feature expansion.
+### 3.1. Delivered Platform Baseline (As of 2026-11-25)
+
+The following foundational and cross-group modules are **already implemented and verified** in the codebase (`26/26` test suites, `267/267` tests passing):
+
+| Area | Feature ID | Delivered Capabilities | Status |
+| :--- | :---: | :--- | :---: |
+| `identity` | **Shared** | Multi-role auth (Guest, Consumer, Manufacturer, Inspector, Admin), bcrypt, session guards, role dashboards | **Done** |
+| `food-catalog` | **F01** | Product CRUD, duplicate barcode rejection, search/filters, pagination, admin ban/reinstate/delete, 45 seeded products | **Done** |
+| `food-safety` | **F06** | Licence registry verification (BSTI/BFSA/FDA), document uploads, inspector review workflow | **Done** |
+| `community` | **F11, F13** | Credibility-weighted reviews (with partial F12 moderation), complaint reporting & private evidence (with interim F14 status transitions) | **Done** |
+| `personal-food` | **F16** | `PreferenceProfile` (allergies, 7 dietary lifestyles, disliked ingredients, nutrition limits, body metrics), `ConflictEvaluatorService`, catalog conflict warnings, plus `MetabolicCalculatorService` (Mifflin-St Jeor BMR/TDEE foundation) | **Done** |
+
+---
+
+### 3.2. Group D (Personalisation & Diet) Dependency Audit
+
+Per `TrueLabel_Project_Proposal.md`, Group D owns six features (`F16`, `F17`, `F18`, `F20`, `N3`, `N4`). Selecting features for **immediate execution without waiting on unbuilt Group A/B/C deliverables**:
+
+| Feature ID | Feature Name | Dependencies | Decision |
+| :---: | :--- | :--- | :--- |
+| **F16** | Food preference & allergen profile | Shared Identity, F01 | **Completed** |
+| **F18** | Nutrition & dietary compatibility checker | **F01 + F16 only** (both completed) | **Implement Now** |
+| **F17** | Better-fit food recommendations | **F01 + F16/F18 only** (all completed/in-track) | **Implement Now** |
+| **N4** | Overall diet plan generator | **F01 + F16 + `MetabolicCalculatorService`** *(adherence designed as standalone meal check-offs now, with an extensible hook for Group B's N1 `IntakeLog` later)* | **Implement Now** |
+| **F20** | Watchlist, scan history & change alerts | Depends on **F04** (score changes), **F21** (label versions), **F08** (recalls), **F07** (batch scans) from Groups A & B | **Deferred** (until Group A/B triggers exist) |
+| **N3** | Recovery diet plan | Strictly triggered by **N2** (harmful-intake alerts) and **N1** (intake log) from Group B | **Deferred** (Sprint 4 / post-N1/N2) |
+
+---
+
+### 3.3. Updated Phased Execution Roadmap
 
 ```mermaid
 gantt
-    title TrueLabel Phased Implementation Roadmap
+    title TrueLabel Phased Implementation Roadmap (Updated 2026-11-25)
     dateFormat  YYYY-MM-DD
-    section Sprint 1: High Business Value
-    Identity & RBAC (All Roles)       :2026-11-13, 3d
-    Food Catalog & Discovery (F01)    :2026-11-14, 4d
-    Allergen & Dietary Profile (F16)  :2026-11-15, 3d
-    Safety Documents & Licences (F06) :2026-11-16, 3d
-    Sprint 1 Unit & Integration Tests :2026-11-17, 2d
-    section Sprint 2: Core Scoring & Tracking
-    Food Quality Scoring (F03, F04)   :2026-11-19, 4d
-    Batch & Expiry Checker (F07)      :2026-11-20, 3d
-    Intake Log (N1)                   :2026-11-21, 3d
-    Reviews & Complaints (F11, F13)   :2026-11-22, 3d
-    Watchlist & Alerts (F20)          :2026-11-23, 2d
-    section Sprint 3: Safety Net & Community
-    Recalls & Retroactive Alert (F08, N2) :2026-11-25, 4d
-    Food Comparison & Versions (F05, F21) :2026-11-26, 3d
-    Moderation & Community Portal (F12, N5):2026-11-27, 3d
-    Diet Compatibility & Plan (F18, N4)   :2026-11-28, 4d
-    section Sprint 4: Advanced & AI Integration
-    Safety Analytics Dashboard (F10)  :2026-12-02, 3d
-    Food Label OCR Service (F24)      :2026-12-03, 3d
-    Recovery Diet Plan (N3)           :2026-12-04, 2d
-    Full E2E Testing & Final Polish   :2026-12-05, 3d
+    section Delivered Foundation
+    Identity & RBAC (Shared)          :done, 2026-11-13, 3d
+    Food Catalog & Discovery (F01)    :done, 2026-11-14, 4d
+    Allergen & Profile + BMR Engine (F16) :done, 2026-11-15, 4d
+    Safety Documents & Licences (F06) :done, 2026-11-16, 3d
+    Reviews & Complaints (F11, F13)   :done, 2026-11-18, 3d
+    Mobile & Pagination Hardening     :done, 2026-11-24, 1d
+    section Group D Independent Track (Active)
+    Compatibility Checker (F18)       :active, 2026-11-25, 2d
+    Better-Fit Recommendations (F17)  :2026-11-26, 2d
+    Overall Diet Plan Generator (N4)  :2026-11-27, 3d
+    Group D Unit & E2E Verification   :2026-11-29, 1d
+    section Cross-Group Dependent Track
+    Scoring, Versions & Comparison (F03, F04, F05, F21) :2026-11-28, 4d
+    Batch, Recalls & Intake (F07, F08, N1, N2)          :2026-11-28, 4d
+    Moderation & Community Portal (F12, N5)             :2026-11-30, 3d
+    Watchlist Alerts & Recovery Plan (F20, N3)          :2026-12-03, 3d
 ```
 
-### 3.1. Sprint 1 Scope: High Business Value Core
+---
 
-| Priority | Feature ID | Feature Name | Area | Key Capabilities Delivered |
-| :---: | :---: | :--- | :--- | :--- |
-| **P1** | **Shared** | **Identity & RBAC System** | `identity` | Multi-role registration & login (Guest, Consumer, Manufacturer, Inspector, Admin), bcrypt password hashing, session guards, master layouts. |
-| **P1** | **F01** | **Food Catalog Management & Discovery** | `food-catalog` | Manufacturer/Admin food creation & editing, duplicate barcode rejection, full-text search by name/brand/barcode, multi-attribute filtering (category, dietary tags, score range), food detail view with ingredient and nutrition breakdowns. |
-| **P1** | **F16** | **Food Preference & Allergen Profile** | `personal-food` | Consumer personal profile setup (allergies, dietary preferences, nutrition goals, body metrics). Dynamic conflict detection highlighting allergen warnings directly on catalog food pages. |
-| **P2** | **F06** | **Licence & Document Foundation** | `food-safety` | **[Delivered]** Manufacturer licence verification against official demo registry (BSTI/BFSA/FDA), safety document submission, and inspector review state machine (`pending` → `approved`/`rejected`). |
-| **P2** | **F11/F13**| **Review & Complaint Data Models** | `community` | Core entity schemas and repository foundations for consumer reviews and incident reporting. |
+## 4. Technical Specifications for Group D Active Track (F18, F17, N4)
+
+All implementations strictly obey `PROJECT_RULES.md`:
+- **SRP Decomposition**: Pure domain engines (`CompatibilityCheckerService`, `RecommendationEngine`, `DietGeneratorEngine`) have **zero database dependencies**. Orchestrators (`PreferenceService`, `RecommendationService`, `DietPlanService`) manage TypeORM persistence and delegate computations.
+- **Database Performance**: Explicit column projection (`select`), no unconstrained eager joins on list queries, `Promise.all` parallel telemetry, and DB-level pagination (`skip`/`take`).
+- **UI & Mobile Ergonomics**: Server-rendered Handlebars views adhering to `.agents/skills/frontend-design/SKILL.md`, responsive down to 320px/360px, with standard informational/medical disclaimers.
 
 ---
 
-## 4. Technical Specifications for Sprint 1
+### 4.1. Feature F18: Nutrition & Dietary Compatibility Checker (`personal-food` Area)
 
-### 4.1. Data Models & Entities
-1. **`User`** (`identity` Area):
-   - `id`, `name`, `email` (unique), `passwordHash`, `role` (`consumer`, `manufacturer`, `inspector`, `admin`), `accountAgeDays`, `isVerified`, `createdAt`, `updatedAt`.
-2. **`Manufacturer`** (`food-catalog` Area):
-   - `id`, `userId` (FK to User), `companyName`, `licenceNumber`, `verificationStatus` (`unverified`, `verified`, `expired`), `createdAt`.
-3. **`FoodProduct`** (`food-catalog` Area):
-   - `id`, `manufacturerId` (FK), `name`, `brand`, `category`, `barcode` (unique, indexed), `imageUrl`, `description`, `servingSize`, `servingUnit`, `status` (`active`, `archived`), `currentScore` (provisional 0–100), `createdAt`, `updatedAt`.
-4. **`Ingredient`** (`food-catalog` Area):
-   - `id`, `foodProductId` (FK), `name`, `isAllergen`, `allergenType`, `additiveCode` (e.g., E-numbers), `hazardLevel` (`safe`, `caution`, `warning`), `rawText`.
-5. **`NutritionFact`** (`food-catalog` Area):
-   - `id`, `foodProductId` (FK), `nutrient` (`energy`, `fat`, `saturatedFat`, `sugars`, `salt`, `fiber`, `protein`), `amountPer100g`, `amountPerServing`, `unit`.
-6. **`FoodPreferenceProfile`** (`personal-food` Area):
-   - `id`, `userId` (FK, unique), `allergies` (string array: peanuts, milk, gluten, soy, etc.), `dietaryPreferences` (vegetarian, vegan, halal, low-sodium), `dailyCalorieTarget`, `dailySugarLimit`, `dailySodiumLimit`, `weightKg`, `heightCm`, `age`, `sex`, `activityLevel`.
-7. **`FoodSafetyDocument`** (`food-safety` Area):
-   - `id`, `manufacturerId` (FK), `documentType` (`halal`, `iso22000`, `lab_test`, `trade_licence`), `certificateNumber`, `issuer`, `issueDate`, `expiryDate`, `fileUrl`, `status` (`pending`, `approved`, `rejected`), `rejectionReason`, `reviewedBy` (FK to User).
+**Proposal Acceptance Criteria**:
+- Compare nutrition **per 100g/ml** AND **per serving** against user targets (`energy`, `sugar`, `sodium`, `saturated fat`, `fibre`).
+- Explicit units and serving basis shown on every comparison.
+- Missing nutrient values marked explicitly as **`unknown`** (never treated as `0`).
+- Unknown/unrecognized ingredients are **never treated as safe** (explicitly flagged).
+- Cross-check declared `product.dietaryTags` against actual ingredients & nutrition (e.g., flagging an inconsistent `Vegetarian` or `Dairy-Free` tag when gelatin/meat or whey/casein is present).
+- Every warning cites the recorded nutrient value or matched ingredient/rule; updates immediately when label or profile changes.
 
-### 4.2. Controllers & Views Structure
-- **`IdentityArea`**:
-  - `AuthController` -> `GET /auth/login`, `POST /auth/login`, `GET /auth/register`, `POST /auth/register`, `POST /auth/logout`
-  - Views: `areas/identity/views/login.hbs`, `register.hbs`
-- **`FoodCatalogArea`**:
-  - `FoodCatalogController` -> `GET /catalog` (search & filter), `GET /catalog/:id` (detail), `GET /catalog/manage/create` (form), `POST /catalog/manage` (create), `GET /catalog/manage/:id/edit` (edit form), `POST /catalog/manage/:id` (update), `POST /catalog/manage/:id/archive`
-  - Views: `areas/food-catalog/views/index.hbs`, `detail.hbs`, `create.hbs`, `edit.hbs`
-- **`PersonalFoodArea`**:
-  - `PreferenceProfileController` -> `GET /profile/preferences`, `POST /profile/preferences`
-  - Views: `areas/personal-food/views/profile.hbs`
-- **`FoodSafetyArea`**:
-  - `SafetyDocumentController` -> `GET /safety/documents`, `POST /safety/documents/upload`, `POST /safety/documents/:id/review` (Inspector only)
-  - Views: `areas/food-safety/views/documents.hbs`
+**Schema & DTO Additions**:
+- Extend `PreferenceProfile` ([preference-profile.entity.ts](file:///Users/dhrubojyoti/Projects/CSE470/TrueLabel/src/areas/personal-food/models/preference-profile.entity.ts)) and `UpdatePreferenceProfileDto`:
+  - `maxSaturatedFatPerServing: number | null`
+  - `minFiberPerServing: number | null`
+  - Expose inputs in [profile.hbs](file:///Users/dhrubojyoti/Projects/CSE470/TrueLabel/src/areas/personal-food/views/profile.hbs).
+
+**Pure Domain Engine**:
+- `CompatibilityCheckerService` (`src/areas/personal-food/services/compatibility-checker.service.ts` — zero DB dependencies):
+  - `checkProductCompatibility(profile: PreferenceProfile | null, product: FoodProduct, basis: 'per_serving' | 'per_100g' = 'per_serving'): CompatibilityReport`
+  - Evaluates nutrient targets (`Energy`, `Sugars`, `Salt`/`Sodium`, `Saturated Fat`, `Fiber`, `Protein`) across the chosen basis (`amountPerServing` vs `amountPer100g`), returning status `'pass' | 'exceeded' | 'below_min' | 'unknown'`, exact values, units, and target citation.
+  - Audits `product.ingredients` for unverified/ambiguous ingredients (e.g., `'natural flavors'`, `'spices'`, `'unspecified'`, empty ingredient list, or `hazardLevel !== 'safe'` without explanation) and flags them as `unknown_not_safe`.
+  - Runs `auditDietaryTagConsistency(product)` checking each declared `dietaryTag` (`vegan`, `vegetarian`, `halal`, `kosher`, `gluten-free`, `dairy-free`, `keto`) against ingredient & nutrition rules via `ConflictEvaluatorService` logic, surfacing `tagInconsistencies[]` with exact ingredient citations.
+
+**Controllers & Views**:
+- Integrate `compatibilityReport` (both `per_serving` and `per_100g` views) directly onto `/catalog/:id` (`FoodCatalogController.findOne`) and [detail.hbs](file:///Users/dhrubojyoti/Projects/CSE470/TrueLabel/src/areas/food-catalog/views/detail.hbs).
+- Add dedicated checker endpoint in `PreferenceController`: `GET /personal/compatibility` (selecting any catalog product + toggling serving basis `per_serving` vs `per_100g`) rendering `src/areas/personal-food/views/compatibility.hbs`.
 
 ---
 
-## 5. Mandatory Unit Testing Strategy
+### 4.2. Feature F17: Better-Fit Food Recommendations (`personal-food` Area)
 
-In compliance with our engineering protocol, **every single service method and controller action will have a corresponding unit test file** testing:
-1. **Happy Path**: Successful creation, retrieval, search filtering, and state transitions.
-2. **Business Rule Enforcement**:
-   - Barcode uniqueness: rejects duplicates with `ConflictException`.
-   - Access control: Manufacturer cannot edit another manufacturer's food product (`ForbiddenException`).
-   - Profile conflict detection: Accurately flags food products containing allergens matching user profile.
-   - Inspector review: Rejecting a document requires a valid rejection reason.
-3. **Edge Cases**:
-   - Null or missing ingredients.
-   - Barcode search with non-existent barcode returns 404 or custom request-to-add view.
-   - Unknown allergens gracefully labeled without crashing.
+**Proposal Acceptance Criteria**:
+- For a low-scoring food, conflicting food, or search, recommend **higher-scoring foods strictly in the same category** that match the consumer's profile.
+- **Same category only** (cross-category recommendations strictly blocked).
+- Conflicting foods (allergens, dietary mismatches, disliked ingredients) are **filtered out or explicitly flagged**; safe alternatives ranked first.
+- Each recommendation **explains its ranking** transparently (score delta, conflict clearance, nutrient improvements).
 
-### 5.1. Test Matrix for Sprint 1
-| Component | Test File | Test Cases |
+**Architecture**:
+- `RecommendationEngine` (`src/areas/personal-food/services/recommendation.engine.ts` — pure zero-DB engine):
+  - `rankAlternatives(targetProduct: FoodProduct, candidates: FoodProduct[], profile: PreferenceProfile | null): RecommendedAlternative[]`
+  - Filters strictly to `candidate.category === targetProduct.category` and `candidate.id !== targetProduct.id` and `candidate.status === 'active'`.
+  - Evaluates every candidate with `ConflictEvaluatorService` & `CompatibilityCheckerService`.
+  - Excludes critical allergen/dietary conflicts by default (only includes safe matches, or flags minor nutrition advisories if requested).
+  - Ranks candidates with `qualityScore > targetProduct.qualityScore` (and highest compatible score overall) and generates concrete `rankingReasons: string[]` (e.g., `+16 pts quality score (91 vs 75)`, `Allergen-free for your profile`, `Lower sugar: 2.1g vs 14.0g per serving`).
+- `RecommendationService` (`src/areas/personal-food/services/recommendation.service.ts` — DB orchestrator):
+  - Queries `FoodProduct` candidates in the same `category` (`status = 'active'`) with selective fields + pagination (`page`, `limit`).
+  - Integrates into `FoodCatalogController` on `/catalog/:id` (showing top 3–4 same-category better-fit alternatives) and `PreferenceController` (`GET /personal/recommendations` with category/product selector and DB-paginated results).
+- **View**: `src/areas/personal-food/views/recommendations.hbs` + partial/section inside `src/areas/food-catalog/views/detail.hbs`.
+
+---
+
+### 4.3. Feature N4: Overall Diet Plan Generator (`diet` Area)
+
+**Proposal Acceptance Criteria**:
+- Builds a **7-day weekly plan** from goal (`weight_loss`, `maintenance`, `muscle_gain`), body data, allergies, and dietary rules using the **Mifflin-St Jeor equation** and activity multiplier (`1.2`–`1.9`).
+- Formula (`BMR = 10×weight + 6.25×height - 5×age + s`, `s = +5 / -161 / -78`) and macro split documented and displayed to the user.
+- **Safety Gate**: Underage users (`age < 18`) and extreme calorie goals (below safe floor `1500 kcal` male / `1200 kcal` female, or extreme adjustment) show a **"Consult a healthcare professional"** notice and **block plan generation**.
+- Picks **real catalog foods** (`FoodProduct`) and **never includes foods that conflict** with the user's profile.
+- Allows **meal swaps** keeping daily calorie targets within stated tolerance (`±15%` of daily slot/day budget) and zero profile conflicts.
+- Tracks **adherence percentage**: implemented standalone via meal-completion logging on `DietPlanItem` (`isCompleted`, `completedAt`) with an extensible adherence interface ready to ingest Group B's `IntakeLog` (N1) once built.
+
+**New MVC Area (`src/areas/diet/`)**:
+1. **Entities (`src/areas/diet/models/`)**:
+   - `DietTemplate` (`diet_templates`): `id`, `templateType` (`'overall_weekly' | 'recovery'`), `name`, `goalType` (`'weight_loss' | 'maintenance' | 'muscle_gain'`), `description`, `calorieAdjustment` (`-500`, `0`, `+300`), `proteinPct`, `carbsPct`, `fatPct`, `sourceCitation`, `isActive`, `createdAt`. (Seeded in `SeedService` with clinically sourced templates).
+   - `DietPlan` (`diet_plans`): `id`, `userId`, `templateId`, `planType` (`'overall_weekly'`), `goal`, `bmr`, `tdee`, `targetCalories`, `targetProteinGrams`, `targetCarbsGrams`, `targetFatGrams`, `formulaDescription`, `startDate`, `endDate`, `status` (`'active' | 'archived'`), `adherencePercentage`, `createdAt`, `updatedAt`.
+   - `DietPlanItem` (`diet_plan_items`): `id`, `dietPlanId`, `dayOfWeek` (`1..7`), `mealSlot` (`'breakfast' | 'lunch' | 'dinner' | 'snack'`), `productId` (`FoodProduct` FK), `portionGrams`, `calories`, `proteinGrams`, `carbsGrams`, `fatGrams`, `isSwapped`, `originalProductId`, `isCompleted`, `completedAt`.
+2. **Services (`src/areas/diet/services/`)**:
+   - `DietGeneratorEngine` (`diet-generator.engine.ts` — pure zero-DB engine):
+     - Validates eligibility (age >= 18, complete body metrics, goal target >= clinical safe floor).
+     - Filters catalog foods against `ConflictEvaluatorService` (zero allergens, zero dietary/dislike conflicts).
+     - Assigns real catalog foods across 7 days × 4 slots (`breakfast` 25%, `lunch` 35%, `dinner` 30%, `snack` 10%) with scaled `portionGrams` and computed slot macros.
+     - `validateSwap(currentItem, candidateProduct, dailyTargetCalories, profile)`: ensures zero profile conflict and daily calorie delta remains within `±15%` tolerance.
+   - `DietPlanService` (`diet-plan.service.ts` — DB orchestrator):
+     - `getUserPlans(userId, query)` (paginated list with `skip`/`take`, selective fields).
+     - `generateWeeklyPlan(userId, dto)` (transactional creation of `DietPlan` + 28 `DietPlanItem` rows).
+     - `getPlanDetail(planId, userId)` (strict owner-only `ForbiddenException` guard).
+     - `getSwapCandidates(planId, itemId, userId, query)` (paginated conflict-free catalog alternatives within calorie tolerance).
+     - `swapMealItem(planId, itemId, newProductId, userId)`.
+     - `toggleItemCompletion(planId, itemId, userId)` (updates `isCompleted` and recalculates `adherencePercentage`).
+3. **Controller & Views**:
+   - `DietPlanController` (`/diet/plans`) with `AuthenticatedGuard` + `@Roles('consumer')`.
+   - Views (`src/areas/diet/views/`): `index.hbs` (plan generator + paginated plan list) and `detail.hbs` (mobile-responsive 7-day day-switcher tabs, documented Mifflin-St Jeor formula & macro targets, meal cards with portion/swap modal/adherence checkboxes, and visible medical disclaimer).
+   - Navigation links added in `navbar.hbs` and `consumer.hbs` for Consumer role.
+
+---
+
+## 5. Mandatory Unit & E2E Testing Strategy
+
+In compliance with `PROJECT_RULES.md` §4, every service, pure engine, and controller includes collocated `*.spec.ts` unit tests using AAA pattern and mocked repositories:
+
+| Component | Test File | Key Test Cases |
 | :--- | :--- | :--- |
-| `AuthService` | `src/areas/identity/services/auth.service.spec.ts` | Register new user, duplicate email rejection, password hashing verification, login validation with correct/incorrect password. |
-| `CatalogService` | `src/areas/food-catalog/services/catalog.service.spec.ts` | Create product with ingredients & nutrition, duplicate barcode rejection, filter by category and dietary tags, search by barcode, manufacturer ownership check on update/archive. |
-| `PreferenceService` | `src/areas/personal-food/services/preference.service.spec.ts` | Create profile, update profile, detect allergen conflict between food ingredients and user profile (exact and partial matches). |
-| `DocumentService` | `src/areas/food-safety/services/document.service.spec.ts` | Upload document, transition pending -> approved, transition pending -> rejected (validating rejection reason presence), flag documents expiring in 30 days. |
+| `CompatibilityCheckerService` | `src/areas/personal-food/services/compatibility-checker.service.spec.ts` | Per-serving vs per-100g evaluation, missing nutrients marked `unknown` (not `0`), unknown ingredients flagged unsafe, inconsistent `dietaryTags` detected (e.g. Vegetarian with gelatin, Dairy-Free with whey), exact value/rule citations. |
+| `RecommendationEngine` & `RecommendationService` | `src/areas/personal-food/services/recommendation.engine.spec.ts` & `recommendation.service.spec.ts` | Strict same-category filtering, exclusion of allergen/dietary conflicts, higher-score ranking, transparent ranking explanation generation, paginated DB queries. |
+| `DietGeneratorEngine` | `src/areas/diet/services/diet-generator.engine.spec.ts` | Underage `<18` blocked with professional-consult message, extreme deficit below safe floor blocked, zero conflicting foods scheduled, 7×4 slot generation, swap tolerance (`±15%`) pass/reject, adherence percentage calculation. |
+| `DietPlanService` & `DietPlanController` | `src/areas/diet/services/diet-plan.service.spec.ts` & `diet-plan.controller.spec.ts` | Plan generation persistence, owner-only privacy enforcement (`ForbiddenException`), swap persistence & `originalProductId` audit, meal completion toggle & adherence recalculation, RBAC consumer guard. |
+| **E2E Integration** | `test/group-d.e2e-spec.ts` | End-to-end checks for `/personal/compatibility`, `/personal/recommendations`, `/diet/plans` (RBAC, privacy isolation, swap, adherence). |
 
 ---
 
-## 6. Execution Plan & Next Steps
+## 6. Execution Plan & Implementation Sequence
 
-1. **Step 1: Workspace Initialization**
-   - Initialize NestJS project structure with TypeScript, Handlebars view engine configuration, TypeORM with SQLite/PostgreSQL configuration.
-   - Set up Tailwind CSS for server-rendered Handlebars views.
-2. **Step 2: Core Common Layer**
-   - Build Session Auth, Passport local strategy, Role guards (`@Roles('consumer', 'manufacturer', 'inspector', 'admin')`), CurrentUser decorator, and validation pipes.
-   - Master Handlebars layout (`main.hbs`), navigation header, footer, alert toast partials.
-3. **Step 3: Identity Area Implementation**
-   - Implement `User` entity, `AuthService`, `AuthController`, login and registration views with unit tests.
-4. **Step 4: Food Catalog Area Implementation (High Business Value - F01)**
-   - Implement `FoodProduct`, `Ingredient`, `NutritionFact` entities.
-   - Implement `CatalogService` with barcode search, category filter, dietary tags filter, and ownership verification.
-   - Implement `FoodCatalogController` and Handlebars views (`index.hbs`, `detail.hbs`, `create.hbs`).
-   - Write comprehensive unit tests for `CatalogService` and `FoodCatalogController`.
-5. **Step 5: Personal Food Area Implementation (High Business Value - F16)**
-   - Implement `FoodPreferenceProfile` entity.
-   - Implement `PreferenceService` with allergen matching logic.
-   - Connect allergen warning badges onto the Food Catalog detail view.
-   - Write unit tests for preference creation, updates, and allergen conflict matching.
-6. **Step 6: Food Safety Area Foundation (F06)**
-   - Implement `FoodSafetyDocument` entity and `DocumentService` with review state machine.
-   - Write unit tests verifying document state transitions.
-7. **Step 7: Verification & Test Execution**
-   - Run `npm test` to verify all test suites pass with 100% success.
-   - Document all steps in `DEVELOPMENT_LOG.md`.
+1. **Step 1: Extend Profile & Deliver F18 (Compatibility Checker)**
+   - Add `maxSaturatedFatPerServing` & `minFiberPerServing` to `PreferenceProfile`, DTO, and `profile.hbs`.
+   - Build pure `CompatibilityCheckerService` + unit tests.
+   - Integrate compatibility report into `/catalog/:id` and build `/personal/compatibility` + `compatibility.hbs`.
+2. **Step 2: Deliver F17 (Better-Fit Food Recommendations)**
+   - Build pure `RecommendationEngine` and `RecommendationService` + unit tests.
+   - Embed same-category recommendations into `/catalog/:id` (`detail.hbs`) and build `/personal/recommendations` + `recommendations.hbs`.
+3. **Step 3: Build `diet` Area & Deliver N4 (Overall Diet Plan Generator)**
+   - Create `src/areas/diet/` module (`DietTemplate`, `DietPlan`, `DietPlanItem` entities), register in `AppModule`, and seed clinically sourced `DietTemplate` presets in `SeedService`.
+   - Implement `DietGeneratorEngine`, `DietPlanService`, `DietPlanController`, and mobile-first views (`index.hbs`, `detail.hbs`) following `.agents/skills/frontend-design/SKILL.md`.
+   - Wire Consumer navbar & dashboard links.
+4. **Step 4: Full Verification & Documentation**
+   - Run `npm test`, `npm run test:e2e`, and `npm run build` (`nest build`) verifying 100% pass with zero TypeScript errors.
+   - Record all milestones with exact timestamps in `DEVELOPMENT_LOG.md`.
 
