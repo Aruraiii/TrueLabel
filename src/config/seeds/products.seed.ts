@@ -16,7 +16,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'ml',
     status: 'active',
     qualityScore: 86,
-    dietaryTags: ['Vegan', 'Gluten-Free', 'Kosher'],
+    dietaryTags: ['Vegan', 'Gluten-Free'],
     manufacturerEmail: 'oatly@truelabel.demo',
     ingredients: [
       { name: 'Oat Base (Water, Oats 10%)', isAllergen: true, allergenType: 'Gluten', hazardLevel: 'safe' },
@@ -49,7 +49,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'g',
     status: 'active',
     qualityScore: 94,
-    dietaryTags: ['Vegetarian', 'Gluten-Free', 'Kosher', 'Halal', 'Low-Sugar'],
+    dietaryTags: ['Vegetarian', 'Gluten-Free', 'Halal', 'Low-Sugar'],
     manufacturerEmail: 'manufacturer@truelabel.demo',
     ingredients: [
       { name: 'Cultured Pasteurized Nonfat Milk', isAllergen: true, allergenType: 'Milk', hazardLevel: 'safe' },
@@ -104,7 +104,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'ml',
     status: 'active',
     qualityScore: 89,
-    dietaryTags: ['Vegan', 'Gluten-Free', 'Kosher', 'Low-Sugar', 'Organic'],
+    dietaryTags: ['Vegan', 'Gluten-Free', 'Low-Sugar', 'Organic'],
     manufacturerEmail: 'silk@truelabel.demo',
     ingredients: [
       { name: 'Almondmilk (Filtered Water, Almonds)', isAllergen: true, allergenType: 'Tree Nut', hazardLevel: 'safe' },
@@ -165,7 +165,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'ml',
     status: 'active',
     qualityScore: 92,
-    dietaryTags: ['Vegan', 'Gluten-Free', 'Kosher', 'Organic', 'Low-Sugar'],
+    dietaryTags: ['Vegan', 'Gluten-Free', 'Organic', 'Low-Sugar'],
     manufacturerEmail: 'kikkoman@truelabel.demo',
     ingredients: [
       { name: 'Filtered Water', hazardLevel: 'safe' },
@@ -228,7 +228,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'ml',
     status: 'active',
     qualityScore: 98,
-    dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Halal', 'Kosher', 'Low-Sugar', 'Organic'],
+    dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Halal', 'Low-Sugar', 'Organic'],
     ingredients: [
       { name: '100% Pure Steamed Green Tea Leaves', hazardLevel: 'safe', explanation: 'Pristine unfermented Camellia sinensis tea leaves.' },
     ],
@@ -320,7 +320,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'ml',
     status: 'active',
     qualityScore: 92,
-    dietaryTags: ['Vegan', 'Gluten-Free', 'Kosher', 'Halal', 'Low-Sugar'],
+    dietaryTags: ['Vegan', 'Gluten-Free', 'Halal', 'Low-Sugar'],
     ingredients: [
       { name: 'Coconut Water (99%)', hazardLevel: 'safe' },
       { name: 'Less than 1% Fruit Sugar', hazardLevel: 'safe' },
@@ -348,7 +348,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'ml',
     status: 'active',
     qualityScore: 99,
-    dietaryTags: ['Vegan', 'Gluten-Free', 'Kosher', 'Halal', 'Low-Sugar'],
+    dietaryTags: ['Vegan', 'Gluten-Free', 'Halal', 'Low-Sugar'],
     ingredients: [
       { name: 'Natural Mineral Water with Natural Carbon Dioxide Addition', hazardLevel: 'safe' },
     ],
@@ -378,7 +378,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'g',
     status: 'active',
     qualityScore: 95,
-    dietaryTags: ['Vegan', 'Vegetarian', 'Kosher', 'Organic', 'Low-Sugar'],
+    dietaryTags: ['Vegan', 'Vegetarian', 'Organic', 'Low-Sugar'],
     ingredients: [
       { name: 'Organic Sprouted Wheat', isAllergen: true, allergenType: 'Gluten', hazardLevel: 'safe' },
       { name: 'Filtered Water', hazardLevel: 'safe' },
@@ -513,7 +513,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'g',
     status: 'active',
     qualityScore: 78,
-    dietaryTags: ['Gluten-Free', 'Vegetarian', 'Kosher'],
+    dietaryTags: ['Gluten-Free', 'Vegetarian'],
     ingredients: [
       { name: 'Water', hazardLevel: 'safe' },
       { name: 'Sourdough (Rice Flour, Water)', hazardLevel: 'safe' },
@@ -621,7 +621,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'g',
     status: 'active',
     qualityScore: 53,
-    dietaryTags: ['Vegetarian', 'Gluten-Free', 'Halal', 'Kosher'],
+    dietaryTags: ['Vegetarian', 'Gluten-Free', 'Halal'],
     manufacturerEmail: 'ferrero@truelabel.demo',
     ingredients: [
       { name: 'Sugar', hazardLevel: 'caution', explanation: 'High sugar density (56.3g per 100g).' },
@@ -686,7 +686,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'g',
     status: 'active',
     qualityScore: 68,
-    dietaryTags: ['Vegan', 'Gluten-Free', 'Kosher'],
+    dietaryTags: ['Vegan', 'Gluten-Free'],
     ingredients: [
       { name: 'Potatoes', hazardLevel: 'safe' },
       { name: 'Vegetable Oil (Sunflower, Corn, and/or Canola Oil)', hazardLevel: 'safe' },
@@ -715,7 +715,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'g',
     status: 'active',
     qualityScore: 88,
-    dietaryTags: ['Gluten-Free', 'Kosher', 'Low-Sugar'],
+    dietaryTags: ['Gluten-Free', 'Low-Sugar'],
     ingredients: [
       { name: 'Almonds', isAllergen: true, allergenType: 'Tree Nut', hazardLevel: 'safe' },
       { name: 'Peanuts', isAllergen: true, allergenType: 'Peanut', hazardLevel: 'caution', explanation: 'Nut allergen.' },
@@ -786,7 +786,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'g',
     status: 'active',
     qualityScore: 96,
-    dietaryTags: ['Vegan', 'Vegetarian', 'Kosher', 'Halal', 'Low-Sugar'],
+    dietaryTags: ['Vegan', 'Vegetarian', 'Halal', 'Low-Sugar'],
     ingredients: [
       { name: '100% Whole Grain Rolled Oats', isAllergen: true, allergenType: 'Gluten', hazardLevel: 'safe' },
     ],
@@ -813,7 +813,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'g',
     status: 'active',
     qualityScore: 73,
-    dietaryTags: ['Vegetarian', 'Halal', 'Kosher'],
+    dietaryTags: ['Vegetarian', 'Halal'],
     ingredients: [
       { name: 'Milled Corn', hazardLevel: 'safe' },
       { name: 'Sugar', hazardLevel: 'safe' },
@@ -844,7 +844,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'g',
     status: 'active',
     qualityScore: 89,
-    dietaryTags: ['Gluten-Free', 'Kosher', 'Low-Sugar'],
+    dietaryTags: ['Gluten-Free', 'Low-Sugar'],
     ingredients: [
       { name: 'Whole Grain Oats', isAllergen: true, allergenType: 'Gluten', hazardLevel: 'safe' },
       { name: 'Corn Starch', hazardLevel: 'safe' },
@@ -876,7 +876,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'g',
     status: 'active',
     qualityScore: 93,
-    dietaryTags: ['Vegetarian', 'Kosher', 'Halal', 'Low-Sugar'],
+    dietaryTags: ['Vegetarian', 'Halal', 'Low-Sugar'],
     ingredients: [
       { name: 'Wholegrain Rolled Oats (42%)', isAllergen: true, allergenType: 'Gluten', hazardLevel: 'safe' },
       { name: 'Wholegrain Wheat Flakes (39%)', isAllergen: true, allergenType: 'Gluten', hazardLevel: 'safe' },
@@ -907,7 +907,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'g',
     status: 'active',
     qualityScore: 99,
-    dietaryTags: ['Vegan', 'Gluten-Free', 'Kosher', 'Organic', 'Low-Sugar'],
+    dietaryTags: ['Vegan', 'Gluten-Free', 'Organic', 'Low-Sugar'],
     ingredients: [
       { name: '100% Whole Organic Black Chia Seeds (Salvia hispanica)', hazardLevel: 'safe' },
     ],
@@ -973,7 +973,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'g',
     status: 'active',
     qualityScore: 74,
-    dietaryTags: ['Gluten-Free', 'Kosher', 'Vegetarian'],
+    dietaryTags: ['Gluten-Free', 'Vegetarian'],
     ingredients: [
       { name: 'Roasted Peanuts', isAllergen: true, allergenType: 'Peanut', hazardLevel: 'caution', explanation: 'Major allergen for sensitized individuals.' },
       { name: 'Sugar', hazardLevel: 'safe' },
@@ -1005,7 +1005,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'g',
     status: 'active',
     qualityScore: 68,
-    dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Kosher', 'Halal'],
+    dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Halal'],
     manufacturerEmail: 'heinz@truelabel.demo',
     ingredients: [
       { name: 'Tomatoes (148g per 100g Ketchup)', hazardLevel: 'safe' },
@@ -1037,7 +1037,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'g',
     status: 'active',
     qualityScore: 88,
-    dietaryTags: ['Vegan', 'Vegetarian', 'Halal', 'Kosher', 'Low-Sugar'],
+    dietaryTags: ['Vegan', 'Vegetarian', 'Halal', 'Low-Sugar'],
     manufacturerEmail: 'barilla@truelabel.demo',
     ingredients: [
       { name: 'Durum Wheat Semolina', isAllergen: true, allergenType: 'Gluten', hazardLevel: 'safe' },
@@ -1066,7 +1066,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'ml',
     status: 'active',
     qualityScore: 97,
-    dietaryTags: ['Vegan', 'Gluten-Free', 'Kosher', 'Halal', 'Low-Sugar'],
+    dietaryTags: ['Vegan', 'Gluten-Free', 'Halal', 'Low-Sugar'],
     ingredients: [
       { name: '100% First Cold Pressed Extra Virgin Olive Oil', hazardLevel: 'safe', explanation: 'Unrefined, polyphenol-rich cold-pressed olive oil.' },
     ],
@@ -1092,7 +1092,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'ml',
     status: 'active',
     qualityScore: 79,
-    dietaryTags: ['Vegan', 'Vegetarian', 'Kosher', 'Halal'],
+    dietaryTags: ['Vegan', 'Vegetarian', 'Halal'],
     manufacturerEmail: 'kikkoman@truelabel.demo',
     ingredients: [
       { name: 'Water', hazardLevel: 'safe' },
@@ -1122,7 +1122,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'g',
     status: 'active',
     qualityScore: 90,
-    dietaryTags: ['Vegetarian', 'Gluten-Free', 'Kosher', 'Halal'],
+    dietaryTags: ['Vegetarian', 'Gluten-Free', 'Halal'],
     ingredients: [
       { name: '100% Pure Natural Multiflora Honey', hazardLevel: 'safe', explanation: 'Pure bee honey without added syrups.' },
     ],
@@ -1190,7 +1190,7 @@ export const SEED_PRODUCTS: SeedProductDefinition[] = [
     servingUnit: 'g',
     status: 'active',
     qualityScore: 85,
-    dietaryTags: ['Vegetarian', 'Organic', 'Kosher'],
+    dietaryTags: ['Vegetarian', 'Organic'],
     manufacturerEmail: 'amys@truelabel.demo',
     ingredients: [
       { name: 'Organic Durum Wheat Pasta', isAllergen: true, allergenType: 'Gluten', hazardLevel: 'safe' },

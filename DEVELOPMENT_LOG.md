@@ -867,31 +867,28 @@
 
 **Verification**: `git diff README.md`, `npm test` passing (24/24 suites, 228/228 tests).
 
-### Entry 042 | 2026-11-19 09:52:34 +06:00 | Halal, Kosher, Keto Conflict Screening & Mifflin-St Jeor Metabolic Engine (F16 & N4)
+### Entry 042 | 2026-11-19 09:52:34 +06:00 | Halal & Keto Conflict Screening & Mifflin-St Jeor Metabolic Engine (F16 & N4)
 
-**What**: Fixed the active screening gaps in `PreferenceService` by implementing automated conflict detection for Halal, Kosher, and Keto dietary lifestyles. Activated dormant user body metrics by implementing the Mifflin-St Jeor metabolic computation engine (BMR, TDEE, macronutrient distribution, safe daily ceilings) for N4 readiness, displaying personalized blueprints on both the Dietary Profile view and Consumer Dashboard.
+**What**: Fixed the active screening gaps in `PreferenceService` by implementing automated conflict detection for Halal and Keto dietary lifestyles. Activated dormant user body metrics by implementing the Mifflin-St Jeor metabolic computation engine (BMR, TDEE, macronutrient distribution, safe daily ceilings) for N4 readiness, displaying personalized blueprints on both the Dietary Profile view and Consumer Dashboard.
 
 **Key Deliverables**:
 1. **Halal Conflict Screening**:
    - Detects unconditional non-halal ingredients (pork, bacon, ham, lard, swine, pork gelatin, alcohol, wine, beer, rum, brandy, liqueur, ethanol).
    - Flags generic uncertified gelatin or non-halal animal fats with educational advisories if the product lacks verified Halal certification.
-2. **Kosher Conflict Screening**:
-   - Detects non-kosher pork and shellfish ingredients (shrimp, prawn, crab, lobster, oyster, clam, mussel, scallop, squid, octopus).
-   - Enforces *Basar b'Chalav* prohibition against co-presence of meat and dairy ingredients in the same product formulation.
-3. **Keto Conflict Screening**:
+2. **Keto Conflict Screening**:
    - Analyzes nutrition facts to detect carbohydrates exceeding 15g/serving or sugars exceeding 5g/serving.
    - Flags high-glycemic refined sweeteners and corn syrups (`high fructose corn syrup`, `glucose syrup`, `cane sugar`, `dextrose`, `maltodextrin`).
-4. **Mifflin-St Jeor Metabolic Engine (`calculateMetabolicPlan`)**:
+3. **Mifflin-St Jeor Metabolic Engine (`calculateMetabolicPlan`)**:
    - Formula: $\text{BMR} = 10 \times \text{weight(kg)} + 6.25 \times \text{height(cm)} - 5 \times \text{age} + s$ ($s = +5$ male, $-161$ female, $-78$ neutral).
    - Total Daily Energy Expenditure ($\text{TDEE}$) using verified activity multipliers ($1.2$ to $1.9$).
    - Clinical macronutrient distribution: 25% Protein, 50% Carbohydrates, 25% Healthy Fats.
    - Safe daily health limits: Added sugars $\le 10\%$ of daily energy (capped at 25g WHO limit), Sodium $\le 2.0\text{g/day}$.
    - Safety guardrails: Clinical safe floor alerts ($< 1500\text{ kcal}$ male, $< 1200\text{ kcal}$ female) and pediatric advisory for users $< 18$.
-5. **View & ViewModel Integration**:
+4. **View & ViewModel Integration**:
    - `src/areas/personal-food/views/profile.hbs`: Authoritative Mifflin-St Jeor Metabolic Blueprint panel with BMR, TDEE, macro splits, and formula footnote; guidance box if metrics are incomplete.
    - `src/areas/identity/views/dashboard/consumer.hbs`: Upgraded Card 3 ("Daily nutritional targets") with resting BMR/TDEE and macro splits; added dedicated full-width Personalized Metabolic Blueprint card.
-6. **Testing & Verification**:
-   - Added 13 new unit tests in `preference.service.spec.ts` covering Halal, Kosher, and Keto conflict detection, male/female/underage Mifflin-St Jeor calculations, TDEE multipliers, safe floors, and missing metric handling.
+5. **Testing & Verification**:
+   - Added 13 new unit tests in `preference.service.spec.ts` covering Halal and Keto conflict detection, male/female/underage Mifflin-St Jeor calculations, TDEE multipliers, safe floors, and missing metric handling.
    - `npm test`: 24/24 suites, 241/241 tests passing (100% pass).
    - `npm run build`: Exit code 0.
 
@@ -909,7 +906,7 @@
    - Mandated extracting pure engines with zero database dependencies for fast, isolated, deterministic unit testing without database mocks.
 2. **Pure Domain Screening Engine (`ConflictEvaluatorService`)**:
    - Created `src/areas/personal-food/services/conflict-evaluator.service.ts` (~330 lines).
-   - Encapsulates all allergen screening (critical severity), disliked ingredient avoid-lists, 7 lifestyle dietary screenings (Vegan, Vegetarian, Gluten-Free, Dairy-Free, Halal, Kosher, Keto), and nutritional threshold evaluations (sugar, sodium, protein).
+   - Encapsulates all allergen screening (critical severity), disliked ingredient avoid-lists, 6 lifestyle dietary screenings (Vegan, Vegetarian, Gluten-Free, Dairy-Free, Halal, Keto), and nutritional threshold evaluations (sugar, sodium, protein).
    - Requires zero database repositories or external mocks.
 3. **Pure Scientific Metabolic Engine (`MetabolicCalculatorService`)**:
    - Created `src/areas/personal-food/services/metabolic-calculator.service.ts` (~160 lines).
@@ -1461,4 +1458,27 @@
    - Expanded `test/catalog.e2e-spec.ts` with `GET /catalog?minScore=80`, empty filter queries, `GET /catalog/compare`, same-category matrix (`Oatly` vs `Chobani`), and cross-category blocking (`Oatly` vs `Coca-Cola`).
    - `npx tsc --noEmit` & `npm run build`: Exited `0`.
    - `npm test`: **34/34 test suites passed, 329/329 unit tests passed (0 failed)**.
+   - `npm run test:e2e`: **2/2 E2E suites passed, 17/17 E2E integration tests passed**.
+
+---
+
+### Entry 066 | 2026-12-03 11:27:45 +06:00 | Chore: Dietary Lifestyle Scope Refinement & Catalog Tag Standardization (F01 & F16)
+
+**What**: Streamlined TrueLabel's supported dietary lifestyle screening set and catalog dietary filter tags to the 6 core supported profiles (`Vegan`, `Vegetarian`, `Gluten-Free`, `Dairy-Free`, `Halal`, and `Keto`), removing deprecated dietary screening rules, tags, UI hints, documentation references, and persisted catalog tag entries.
+
+**Key Changes Delivered**:
+1. **Personal Food Screening Engine (`src/areas/personal-food/`)**:
+   - `services/conflict-evaluator.service.ts`: Updated `STANDARD_DIETS` to the 6 active lifestyle options (`Vegan`, `Vegetarian`, `Gluten-Free`, `Dairy-Free`, `Halal`, `Keto`) and removed the deprecated dietary rule branch and evaluator method from `ConflictEvaluatorService`.
+   - `services/conflict-evaluator.service.spec.ts`: Removed the corresponding retired dietary test case while retaining full coverage across allergens, avoided ingredients, active dietary lifestyles, and nutritional thresholds.
+   - `models/preference-profile.entity.ts`: Updated `dietaryPreferences` field documentation to reflect the 6 active dietary lifestyles.
+2. **Food Catalog & Consumer Views (`src/areas/food-catalog/`, `src/areas/identity/`)**:
+   - `src/areas/food-catalog/services/catalog.service.ts`: Updated `getFilterOptions()` to expose the 6 active catalog dietary tags (`Vegan`, `Vegetarian`, `Gluten-Free`, `Halal`, `Low-Sugar`, `Organic`).
+   - `src/areas/identity/views/dashboard/consumer.hbs`: Updated the empty-state dietary lifestyle example copy (`e.g. Vegan, Halal, Keto`).
+3. **Seed Data, Documentation & Database Synchronization**:
+   - `src/config/seeds/products.seed.ts`: Standardized `dietaryTags` across all 24 affected curated product definitions.
+   - `IMPLEMENTATION_PLAN.md` & `DEVELOPMENT_LOG.md`: Aligned architectural specifications and historical log summaries with the updated dietary lifestyle scope.
+   - Synchronized the connected PostgreSQL database (`food_products.dietaryTags` updated across 24 rows; full public schema text-column scan confirmed `0` residual references).
+4. **Verification**:
+   - `npx tsc --noEmit` & `npm run build`: Exited `0`.
+   - `npm test`: **34/34 test suites passed, 328/328 unit tests passed (0 failed)**.
    - `npm run test:e2e`: **2/2 E2E suites passed, 17/17 E2E integration tests passed**.

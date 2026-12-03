@@ -171,7 +171,7 @@ gantt
 5. **`NutritionFact`** (`food-catalog` Area):
    - `id`, `foodProductId` (FK), `nutrient` (`energy`, `fat`, `saturatedFat`, `sugars`, `salt`, `fiber`, `protein`), `amountPer100g`, `amountPerServing`, `unit`.
 6. **`FoodPreferenceProfile`** (`personal-food` Area):
-   - `id`, `userId` (FK, unique), `allergies` (string array: peanuts, milk, gluten, soy, etc.), `dietaryPreferences` (vegetarian, vegan, halal, kosher, low-sodium), `dailyCalorieTarget`, `dailySugarLimit`, `dailySodiumLimit`, `weightKg`, `heightCm`, `age`, `sex`, `activityLevel`.
+   - `id`, `userId` (FK, unique), `allergies` (string array: peanuts, milk, gluten, soy, etc.), `dietaryPreferences` (vegetarian, vegan, halal, low-sodium), `dailyCalorieTarget`, `dailySugarLimit`, `dailySodiumLimit`, `weightKg`, `heightCm`, `age`, `sex`, `activityLevel`.
 7. **`FoodSafetyDocument`** (`food-safety` Area):
    - `id`, `manufacturerId` (FK), `documentType` (`halal`, `iso22000`, `lab_test`, `trade_licence`), `certificateNumber`, `issuer`, `issueDate`, `expiryDate`, `fileUrl`, `status` (`pending`, `approved`, `rejected`), `rejectionReason`, `reviewedBy` (FK to User).
 

@@ -774,7 +774,7 @@ export class CatalogService {
         'Pantry & Condiments',
         'Packaged Meals',
       ],
-      dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Halal', 'Kosher', 'Low-Sugar', 'Organic'],
+      dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Halal', 'Low-Sugar', 'Organic'],
     };
   }
 

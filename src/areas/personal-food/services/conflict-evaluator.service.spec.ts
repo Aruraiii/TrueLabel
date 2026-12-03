@@ -260,38 +260,6 @@ describe('ConflictEvaluatorService (Pure Domain Engine)', () => {
       expect(result.conflicts.some((c) => c.severity === 'warning' && c.title.includes('Uncertified Halal'))).toBe(true);
     });
 
-    it('should detect Kosher conflict when product contains shellfish or mixes meat and dairy', () => {
-      const kosherProfile: PreferenceProfile = {
-        ...mockProfile,
-        dietaryPreferences: ['Kosher'],
-        allergies: [],
-      };
-
-      const shrimpProduct: FoodProduct = {
-        ...baseProduct,
-        dietaryTags: [],
-        ingredients: [
-          { id: 1, name: 'Shrimp Paste', isAllergen: false, allergenType: null, orderIndex: 1 } as any,
-        ],
-      };
-      const mixedProduct: FoodProduct = {
-        ...baseProduct,
-        dietaryTags: [],
-        ingredients: [
-          { id: 1, name: 'Beef Tallow', isAllergen: false, allergenType: null, orderIndex: 1 } as any,
-          { id: 2, name: 'Cheese Powder', isAllergen: false, allergenType: null, orderIndex: 2 } as any,
-        ],
-      };
-
-      const shrimpResult = evaluator.evaluateProductConflict(kosherProfile, shrimpProduct);
-      expect(shrimpResult.hasDietaryConflict).toBe(true);
-      expect(shrimpResult.dietaryMismatches).toContain('Kosher');
-
-      const mixedResult = evaluator.evaluateProductConflict(kosherProfile, mixedProduct);
-      expect(mixedResult.hasDietaryConflict).toBe(true);
-      expect(mixedResult.dietaryMismatches).toContain('Kosher');
-      expect(mixedResult.conflicts.some((c) => c.title.includes('Meat & Dairy'))).toBe(true);
-    });
 
     it('should detect Keto conflict for high sugar, high carbs, or refined glycemic syrups', () => {
       const ketoProfile: PreferenceProfile = {

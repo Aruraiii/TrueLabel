@@ -41,7 +41,6 @@ export const STANDARD_DIETS = [
   'Gluten-Free',
   'Dairy-Free',
   'Halal',
-  'Kosher',
   'Keto',
 ];
 
@@ -234,9 +233,6 @@ export class ConflictEvaluatorService {
         break;
       case 'halal':
         this.checkHalal(productTags, ingredients, dietaryMismatches, conflicts);
-        break;
-      case 'kosher':
-        this.checkKosher(ingredients, dietaryMismatches, conflicts);
         break;
       case 'keto':
         this.checkKeto(productTags, ingredients, product, dietaryMismatches, conflicts);
@@ -442,80 +438,6 @@ export class ConflictEvaluatorService {
     }
   }
 
-  private checkKosher(
-    ingredients: any[],
-    dietaryMismatches: string[],
-    conflicts: ConflictItem[],
-  ): void {
-    const porkKeywords = ['pork', 'bacon', 'ham', 'lard', 'swine'];
-    const shellfishKeywords = [
-      'shrimp',
-      'prawn',
-      'crab',
-      'lobster',
-      'oyster',
-      'clam',
-      'mussel',
-      'scallop',
-      'squid',
-      'octopus',
-    ];
-
-    const nonKosherIng = ingredients.find((i) => {
-      const n = i.name.toLowerCase();
-      return (
-        porkKeywords.some((p) => n.includes(p)) ||
-        shellfishKeywords.some((s) => n.includes(s))
-      );
-    });
-
-    if (nonKosherIng) {
-      dietaryMismatches.push('Kosher');
-      conflicts.push({
-        category: 'dietary',
-        severity: 'warning',
-        title: `Non-Kosher Ingredient: ${nonKosherIng.name}`,
-        description: `Contains non-kosher ingredient "${nonKosherIng.name}" (pork or shellfish).`,
-        source: nonKosherIng.name,
-      });
-    }
-
-    // Basar b'Chalav: Prohibition against mixing meat and dairy in the same product
-    const meatIng = ingredients.find((i) => {
-      const n = i.name.toLowerCase();
-      return (
-        n.includes('beef') ||
-        n.includes('chicken') ||
-        n.includes('turkey') ||
-        n.includes('lamb') ||
-        n.includes('pork') ||
-        n.includes('meat')
-      );
-    });
-    const dairyIng = ingredients.find((i) => {
-      const n = i.name.toLowerCase();
-      return (
-        n.includes('milk') ||
-        n.includes('cheese') ||
-        n.includes('butter') ||
-        n.includes('whey') ||
-        n.includes('casein') ||
-        n.includes('cream') ||
-        n.includes('yogurt')
-      );
-    });
-
-    if (meatIng && dairyIng) {
-      dietaryMismatches.push('Kosher');
-      conflicts.push({
-        category: 'dietary',
-        severity: 'warning',
-        title: 'Kosher Meat & Dairy Conflict',
-        description: `Contains both meat ("${meatIng.name}") and dairy ("${dairyIng.name}"), violating kosher rules prohibiting mixing meat and milk.`,
-        source: `${meatIng.name} + ${dairyIng.name}`,
-      });
-    }
-  }
 
   private checkKeto(
     productTags: string[],

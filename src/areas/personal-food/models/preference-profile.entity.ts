@@ -24,7 +24,7 @@ export class PreferenceProfile {
   @Column({ type: 'simple-array', default: '' })
   allergies: string[];
 
-  // Dietary Lifestyles (e.g. 'vegan', 'vegetarian', 'halal', 'kosher', 'gluten-free', 'dairy-free', 'keto')
+  // Dietary Lifestyles (e.g. 'vegan', 'vegetarian', 'halal', 'gluten-free', 'dairy-free', 'keto')
   @Column({ type: 'simple-array', default: '' })
   dietaryPreferences: string[];
 
@@ -67,4 +67,3 @@ export class PreferenceProfile {
   @UpdateDateColumn()
   updatedAt: Date;
 }
-
