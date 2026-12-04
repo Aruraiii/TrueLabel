@@ -41,13 +41,24 @@ describe('CacheHeadersInterceptor (Unit Tests)', () => {
     return { ctx: ctx as ExecutionContext, res };
   };
 
-  it('should set public stale-while-revalidate header for guest public GET requests', () => {
+  it('should set public stale-while-revalidate header and Vary: Cookie for guest catalog GET requests', () => {
     const { ctx, res } = makeContext('GET', '/catalog');
     interceptor.intercept(ctx, { handle: () => of('ok') });
     expect(res.setHeader).toHaveBeenCalledWith(
       'Cache-Control',
       'public, max-age=30, stale-while-revalidate=120',
     );
+    expect(res.setHeader).toHaveBeenCalledWith('Vary', 'Cookie');
+  });
+
+  it('should require revalidation on guest home GET / so persona switches and logins take effect immediately', () => {
+    const { ctx, res } = makeContext('GET', '/');
+    interceptor.intercept(ctx, { handle: () => of('ok') });
+    expect(res.setHeader).toHaveBeenCalledWith(
+      'Cache-Control',
+      'public, no-cache, must-revalidate',
+    );
+    expect(res.setHeader).toHaveBeenCalledWith('Vary', 'Cookie');
   });
 
   it('should enforce private no-store header for authenticated users and personal routes', () => {

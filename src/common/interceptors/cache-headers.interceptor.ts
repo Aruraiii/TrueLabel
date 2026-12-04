@@ -45,11 +45,16 @@ export class CacheHeadersInterceptor implements NestInterceptor {
             'Cache-Control',
             'private, no-store, no-cache, must-revalidate',
           );
+        } else if (path === '/') {
+          // Home page reflects session persona & navbar state; always revalidate on navigation
+          res.setHeader('Cache-Control', 'public, no-cache, must-revalidate');
+          res.setHeader('Vary', 'Cookie');
         } else {
           res.setHeader(
             'Cache-Control',
             'public, max-age=30, stale-while-revalidate=120',
           );
+          res.setHeader('Vary', 'Cookie');
         }
       }
     }

@@ -1597,3 +1597,16 @@
   - `./node_modules/.bin/tsc --noEmit` & `npm run build` (`build:css` + `nest build`).
   - `npm test` (43/43 suites, 377/377 unit tests).
   - `DB_TYPE=sqlite npm run test:e2e -- test/personal-food.e2e-spec.ts` (3/3 E2E tests).
+
+---
+
+### Entry 073 | 2026-12-04 07:51:00 +06:00 | Bug Fix: Persona Switcher Immediate Redirect Revalidation & Session Persistence
+
+**What**: Fixed stale guest view rendering when switching personas via `/auth/switch-role/:role` (and on login/logout redirects to `/`):
+1. **Cache Revalidation (`CacheHeadersInterceptor` & `public/sw.js`)**:
+   - Set `Cache-Control: public, no-cache, must-revalidate` and `Vary: Cookie` on anonymous `GET /` responses (and `Vary: Cookie` on public `/catalog` responses) so browsers never serve a stale 30s cached Guest `/` page across a `302 -> /` persona switch or login redirect.
+   - Updated `public/sw.js` (`truelabel-shell-v2`) to fetch HTML navigations with `{ cache: 'no-cache' }` so Service Worker network-first bypasses stale HTTP disk cache while retaining offline fallback.
+2. **Synchronous Session Save & Logout Cookie Cleanup (`AuthController`)**:
+   - Added `saveSession()` in `src/areas/identity/controllers/auth.controller.ts` so `demoSwitchRole`, `handleLogin`, and `handleRegister` await `req.session.save()` before issuing `302 /`, and cleared `connect.sid` on `handleLogout`.
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit`, `npm run build`, `npm test`, and `DB_TYPE=sqljs npm run test:e2e`.

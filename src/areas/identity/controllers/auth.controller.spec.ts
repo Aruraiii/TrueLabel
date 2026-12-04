@@ -149,11 +149,12 @@ describe('AuthController (Unit Tests)', () => {
           destroy: jest.fn((callback) => callback()),
         },
       } as any;
-      const mockRes = { redirect: jest.fn() } as any;
+      const mockRes = { redirect: jest.fn(), clearCookie: jest.fn() } as any;
 
       controller.handleLogout(mockReq, mockRes);
 
       expect(mockReq.session.destroy).toHaveBeenCalled();
+      expect(mockRes.clearCookie).toHaveBeenCalledWith('connect.sid');
       expect(mockRes.redirect).toHaveBeenCalledWith('/');
     });
   });
@@ -170,7 +171,11 @@ describe('AuthController (Unit Tests)', () => {
         isVerified: true,
       });
 
-      const mockReq = { session: {} } as any;
+      const mockReq = {
+        session: {
+          save: jest.fn((cb) => cb()),
+        },
+      } as any;
       const mockRes = { redirect: jest.fn() } as any;
 
       await controller.demoSwitchRole('manufacturer', mockReq, mockRes);
@@ -179,6 +184,7 @@ describe('AuthController (Unit Tests)', () => {
       expect(mockReq.session.user).toBeDefined();
       expect(mockReq.session.user.id).toBe(2);
       expect(mockReq.session.user.role).toBe('manufacturer');
+      expect(mockReq.session.save).toHaveBeenCalled();
       expect(mockRes.redirect).toHaveBeenCalledWith('/');
 
       process.env.NODE_ENV = originalEnv;

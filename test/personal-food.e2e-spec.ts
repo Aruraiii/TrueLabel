@@ -7,8 +7,13 @@ import { configureE2eApp } from './e2e-helper';
 
 describe('Personal Food Watchlist, History & Alerts (E2E Integration Test - F20)', () => {
   let app: INestApplication;
+  const origAppId = process.env.ONESIGNAL_APP_ID;
+  const origApiKey = process.env.ONESIGNAL_REST_API_KEY;
 
   beforeAll(async () => {
+    delete process.env.ONESIGNAL_APP_ID;
+    delete process.env.ONESIGNAL_REST_API_KEY;
+
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -19,6 +24,8 @@ describe('Personal Food Watchlist, History & Alerts (E2E Integration Test - F20)
   }, 30000);
 
   afterAll(async () => {
+    if (origAppId !== undefined) process.env.ONESIGNAL_APP_ID = origAppId;
+    if (origApiKey !== undefined) process.env.ONESIGNAL_REST_API_KEY = origApiKey;
     if (app) {
       await app.close();
     }
@@ -43,7 +50,19 @@ describe('Personal Food Watchlist, History & Alerts (E2E Integration Test - F20)
 
   it('should record scan history on product lookup, support watchlist toggle/mute, and skip empty-week digests', async () => {
     const agent = request.agent(app.getHttpServer());
+
+    const guestHomeRes = await agent.get('/').expect(200);
+    expect(guestHomeRes.headers['cache-control']).toBe(
+      'public, no-cache, must-revalidate',
+    );
+    expect(guestHomeRes.headers['vary']).toBe('Cookie');
+
     await agent.get('/auth/switch-role/consumer').expect(302);
+    const consumerHomeRes = await agent.get('/').expect(200);
+    expect(consumerHomeRes.headers['cache-control']).toBe(
+      'private, no-store, no-cache, must-revalidate',
+    );
+    expect(consumerHomeRes.text).toContain('Dietary Profile');
 
     // 1. Resolve Oatly product via barcode lookup (creates barcode_lookup + product_view history)
     const barcodeRes = await agent

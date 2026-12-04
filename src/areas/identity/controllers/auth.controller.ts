@@ -24,6 +24,16 @@ import { AuthThrottlerGuard } from '../../../common/guards/auth-throttler.guard'
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  private saveSession(req: Request): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if (typeof req.session?.save === 'function') {
+        req.session.save((err) => (err ? reject(err) : resolve()));
+      } else {
+        resolve();
+      }
+    });
+  }
+
   @Get('login')
   getLoginPage(
     @Req() req: Request,
@@ -51,6 +61,7 @@ export class AuthController {
     try {
       const user = await this.authService.validateUser(loginDto);
       req.session.user = user;
+      await this.saveSession(req);
       return res.redirect('/');
     } catch (err) {
       return res.render('areas/identity/views/login', {
@@ -83,6 +94,7 @@ export class AuthController {
     try {
       const user = await this.authService.register(registerDto);
       req.session.user = user;
+      await this.saveSession(req);
       return res.redirect('/');
     } catch (err) {
       return res.render('areas/identity/views/register', {
@@ -98,6 +110,9 @@ export class AuthController {
   @Post('logout')
   handleLogout(@Req() req: Request, @Res() res: Response) {
     req.session.destroy(() => {
+      if (typeof res.clearCookie === 'function') {
+        res.clearCookie('connect.sid');
+      }
       res.redirect('/');
     });
   }
@@ -122,6 +137,7 @@ export class AuthController {
     const chosenRole = validRoles.includes(role) ? role : 'consumer';
 
     req.session.user = await this.authService.findOrCreateDemoUser(chosenRole);
+    await this.saveSession(req);
 
     return res.redirect('/');
   }

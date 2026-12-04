@@ -1,5 +1,5 @@
 /* TrueLabel Service Worker — Static Asset & Grocery-Aisle Offline Resilience */
-const CACHE_NAME = 'truelabel-shell-v1';
+const CACHE_NAME = 'truelabel-shell-v2';
 const STATIC_ASSETS = [
   '/css/tailwind.min.css',
   '/css/style.css',
@@ -85,7 +85,7 @@ self.addEventListener('fetch', (event) => {
     (url.pathname === '/' || url.pathname.startsWith('/catalog'))
   ) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res && res.status === 200 && res.headers.get('cache-control')?.includes('public')) {
             const copy = res.clone();
