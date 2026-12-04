@@ -41,45 +41,49 @@
     </div>
   {{/if}}
 
-  <!-- Filter & Weekly Digest Status Strip -->
-  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-    <form method="GET" action="/personal/watchlist" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
-      <input
-        type="text"
-        name="q"
-        value="{{query}}"
-        placeholder="Filter by food name, brand, or barcode"
-        class="min-h-[44px] flex-1 px-3.5 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-      />
-      <select
-        name="muted"
-        class="min-h-[44px] px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-      >
-        <option value="all" {{#unless selectedMuted}}selected{{/unless}}>All watched foods</option>
-        <option value="active" {{#if (eq selectedMuted 'active')}}selected{{/if}}>Active alerts only</option>
-        <option value="muted" {{#if (eq selectedMuted 'muted')}}selected{{/if}}>Muted only</option>
-      </select>
-      <button
-        type="submit"
-        class="min-h-[44px] px-4 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
-      >
-        Apply filters
-      </button>
-    </form>
+  <!-- Filter, Weekly Digest & Browser Push Status Strip -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <form method="GET" action="/personal/watchlist" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+        <input
+          type="text"
+          name="q"
+          value="{{query}}"
+          placeholder="Filter by food name, brand, or barcode"
+          class="min-h-[44px] flex-1 px-3.5 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+        />
+        <select
+          name="muted"
+          class="min-h-[44px] px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+        >
+          <option value="all" {{#unless selectedMuted}}selected{{/unless}}>All watched foods</option>
+          <option value="active" {{#if (eq selectedMuted 'active')}}selected{{/if}}>Active alerts only</option>
+          <option value="muted" {{#if (eq selectedMuted 'muted')}}selected{{/if}}>Muted only</option>
+        </select>
+        <button
+          type="submit"
+          class="min-h-[44px] px-4 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
+        >
+          Apply filters
+        </button>
+      </form>
 
-    <div class="flex items-center justify-between sm:justify-end gap-3 text-xs border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-100 dark:border-slate-800">
-      <span class="text-slate-600 dark:text-slate-300">
-        Weekly digest:
-        {{#if weeklyDigestEnabled}}
-          <strong class="text-emerald-700 dark:text-emerald-400">Enabled</strong>
-        {{else}}
-          <strong class="text-slate-500 dark:text-slate-400">Off</strong>
-        {{/if}}
-      </span>
-      <a href="/personal/profile#digest-settings" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">
-        Change setting
-      </a>
+      <div class="flex items-center justify-between sm:justify-end gap-3 text-xs border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-100 dark:border-slate-800">
+        <span class="text-slate-600 dark:text-slate-300">
+          Weekly digest:
+          {{#if weeklyDigestEnabled}}
+            <strong class="text-emerald-700 dark:text-emerald-400">Enabled</strong>
+          {{else}}
+            <strong class="text-slate-500 dark:text-slate-400">Off</strong>
+          {{/if}}
+        </span>
+        <a href="/personal/profile#digest-settings" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">
+          Change setting
+        </a>
+      </div>
     </div>
+
+    {{> _push_alerts_bar redirectPath='/personal/watchlist'}}
   </div>
 
   <!-- Watchlist Ledger -->

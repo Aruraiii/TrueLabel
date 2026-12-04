@@ -17,6 +17,7 @@ import { WeeklyDigestEngine } from './services/weekly-digest.engine';
 import { WatchlistService } from './services/watchlist.service';
 import { ScanHistoryService } from './services/scan-history.service';
 import { NotificationService } from './services/notification.service';
+import { OneSignalPushService } from './services/onesignal-push.service';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { NotificationService } from './services/notification.service';
     WatchlistService,
     ScanHistoryService,
     NotificationService,
+    OneSignalPushService,
   ],
   exports: [
     PreferenceService,
@@ -49,6 +51,7 @@ import { NotificationService } from './services/notification.service';
     WatchlistService,
     ScanHistoryService,
     NotificationService,
+    OneSignalPushService,
   ],
 })
 export class PersonalFoodModule {}

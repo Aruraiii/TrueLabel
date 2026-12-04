@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Optional,
   Param,
   ParseIntPipe,
   Post,
@@ -22,6 +23,7 @@ import { WatchlistService } from '../services/watchlist.service';
 import { ScanHistoryService } from '../services/scan-history.service';
 import { NotificationService } from '../services/notification.service';
 import { PreferenceService } from '../services/preference.service';
+import { OneSignalPushService } from '../services/onesignal-push.service';
 import {
   SearchHistoryDto,
   SearchNotificationsDto,
@@ -82,6 +84,7 @@ export class WatchlistController {
     private readonly scanHistoryService: ScanHistoryService,
     private readonly notificationService: NotificationService,
     private readonly preferenceService: PreferenceService,
+    @Optional() private readonly oneSignalPush?: OneSignalPushService,
   ) {}
 
   private resolveSafeRedirect(redirectTo: string | undefined, fallback: string): string {
@@ -134,6 +137,7 @@ export class WatchlistController {
       query: query.q || '',
       selectedMuted: query.muted && query.muted !== 'all' ? query.muted : '',
       weeklyDigestEnabled: Boolean(profile.weeklyDigestEnabled),
+      pushConfigured: Boolean(this.oneSignalPush?.isConfigured()),
       unreadCount,
       savedMessage:
         saved === 'mute'
@@ -142,7 +146,13 @@ export class WatchlistController {
             ? 'Alert preferences saved.'
             : saved === 'removed'
               ? 'Food removed from your watchlist.'
-              : null,
+              : saved === 'push_test_sent'
+                ? 'Test push notification dispatched via OneSignal.'
+                : saved === 'push_test_skipped'
+                  ? 'OneSignal push keys are not configured on the server yet.'
+                  : saved === 'push_test_failed'
+                    ? 'Could not dispatch test push notification via OneSignal.'
+                    : null,
     };
   }
 
@@ -332,11 +342,20 @@ export class WatchlistController {
       selectedNotifFilter: query.filter && query.filter !== 'all' ? query.filter : '',
       currentFilter: { type: query.type || 'all' },
       weeklyDigestEnabled: Boolean(profile.weeklyDigestEnabled),
+      pushConfigured: Boolean(this.oneSignalPush?.isConfigured()),
       lastDigestFormatted: profile.lastDigestSentAt
         ? this.formatTimestamp(profile.lastDigestSentAt)
         : null,
       savedMessage:
-        saved === 'read_all' ? 'All notifications marked as read.' : null,
+        saved === 'read_all'
+          ? 'All notifications marked as read.'
+          : saved === 'push_test_sent'
+            ? 'Test push notification dispatched via OneSignal.'
+            : saved === 'push_test_skipped'
+              ? 'OneSignal push keys are not configured on the server yet.'
+              : saved === 'push_test_failed'
+                ? 'Could not dispatch test push notification via OneSignal.'
+                : null,
       digestFeedback,
       digestFeedbackEmpty: digest === 'empty_week' || digest === 'disabled',
     };
@@ -379,5 +398,41 @@ export class WatchlistController {
       req.session.user.id,
     );
     return res.redirect(`/personal/notifications?digest=${result.reason}`);
+  }
+
+  /**
+   * Send an on-demand OneSignal push notification to verify browser push delivery
+   */
+  @Post('push/test')
+  async sendTestPush(
+    @Body() body: Record<string, any>,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const result = this.oneSignalPush
+      ? await this.oneSignalPush.sendTestNotification(req.session.user.id)
+      : {
+          attempted: 0,
+          sent: 0,
+          skipped: true as const,
+          reason: 'not_configured' as const,
+        };
+
+    if (this.wantsJson(req)) {
+      return res.json({
+        ok: result.sent > 0,
+        ...result,
+      });
+    }
+
+    const target = this.resolveSafeRedirect(body?.redirectTo, '/personal/watchlist');
+    const sep = target.includes('?') ? '&' : '?';
+    const flag =
+      result.sent > 0
+        ? 'push_test_sent'
+        : result.skipped
+          ? 'push_test_skipped'
+          : 'push_test_failed';
+    return res.redirect(`${target}${sep}saved=${flag}`);
   }
 }

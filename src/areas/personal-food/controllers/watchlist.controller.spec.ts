@@ -5,6 +5,7 @@ import { WatchlistService } from '../services/watchlist.service';
 import { ScanHistoryService } from '../services/scan-history.service';
 import { NotificationService } from '../services/notification.service';
 import { PreferenceService } from '../services/preference.service';
+import { OneSignalPushService } from '../services/onesignal-push.service';
 
 describe('WatchlistController (Unit Tests)', () => {
   let controller: WatchlistController;
@@ -12,6 +13,7 @@ describe('WatchlistController (Unit Tests)', () => {
   let scanHistoryService: any;
   let notificationService: any;
   let preferenceService: any;
+  let oneSignalPushService: any;
 
   beforeEach(async () => {
     watchlistService = {
@@ -79,6 +81,16 @@ describe('WatchlistController (Unit Tests)', () => {
       }),
     };
 
+    oneSignalPushService = {
+      isConfigured: jest.fn().mockReturnValue(true),
+      sendTestNotification: jest.fn().mockResolvedValue({
+        attempted: 1,
+        sent: 1,
+        skipped: false,
+        notificationIds: ['os-1'],
+      }),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       controllers: [WatchlistController],
       providers: [
@@ -86,6 +98,7 @@ describe('WatchlistController (Unit Tests)', () => {
         { provide: ScanHistoryService, useValue: scanHistoryService },
         { provide: NotificationService, useValue: notificationService },
         { provide: PreferenceService, useValue: preferenceService },
+        { provide: OneSignalPushService, useValue: oneSignalPushService },
       ],
     }).compile();
 
@@ -166,5 +179,38 @@ describe('WatchlistController (Unit Tests)', () => {
     await controller.markAllRead(req, res);
     expect(res.json).toHaveBeenCalledWith({ ok: true, unreadCount: 0 });
     expect(res.redirect).not.toHaveBeenCalled();
+  });
+
+  it('sendTestPush should dispatch OneSignal test push and return JSON or safe redirect', async () => {
+    const jsonReq: any = {
+      session: { user: { id: 5, role: 'consumer' } },
+      headers: { accept: 'application/json' },
+    };
+    const jsonRes: any = { json: jest.fn(), redirect: jest.fn() };
+
+    await controller.sendTestPush({}, jsonReq, jsonRes);
+    expect(oneSignalPushService.sendTestNotification).toHaveBeenCalledWith(5);
+    expect(jsonRes.json).toHaveBeenCalledWith({
+      ok: true,
+      attempted: 1,
+      sent: 1,
+      skipped: false,
+      notificationIds: ['os-1'],
+    });
+
+    const htmlReq: any = {
+      session: { user: { id: 5, role: 'consumer' } },
+      headers: {},
+    };
+    const htmlRes: any = { json: jest.fn(), redirect: jest.fn() };
+
+    await controller.sendTestPush(
+      { redirectTo: 'https://evil.example.com' },
+      htmlReq,
+      htmlRes,
+    );
+    expect(htmlRes.redirect).toHaveBeenCalledWith(
+      '/personal/watchlist?saved=push_test_sent',
+    );
   });
 });

@@ -1578,3 +1578,22 @@
   - `npm run build` (`build:css` + `nest build`): exited `0`.
   - `npm test`: **42/42 test suites passed, 369/369 unit tests passed (0 failed, 6.78s)**.
   - `DB_TYPE=sqljs npm run test:e2e`: **3/3 E2E suites passed, 20/20 integration tests passed (0 failed, 2.867s)**.
+
+---
+
+### Entry 072 | 2026-12-04 07:21:00 +06:00 | Feature F20: OneSignal Web Push Notifications for Watchlist
+
+**What**: Integrated OneSignal Web Push notifications (REST API v1 + Web SDK v16) into the TrueLabel watchlist & alerts system (`personal-food` Area):
+1. **Dedicated Push Service (`OneSignalPushService`)**:
+   - Added `src/areas/personal-food/services/onesignal-push.service.ts` and unit tests (`onesignal-push.service.spec.ts`).
+   - Targets OneSignal `https://api.onesignal.com/notifications` with `Authorization: Key ...` and `include_aliases.external_id` (`truelabel_user_<id>`), automatically chunks batches of 2,000 aliases, attaches `web_url` only when `APP_BASE_URL` is a valid `http(s)` origin, and gracefully no-ops/logs without throwing when OneSignal keys are absent or network errors occur.
+2. **Notification Orchestration & Controller Wiring**:
+   - Wired optional `OneSignalPushService` into `NotificationService` (`notifyWatchersOfProductChange`, `executeExpirySyncForUser`, `generateWeeklyDigestForUser`) so push alerts strictly respect unmuted status, per-item event toggles, and `sourceRef` deduplication.
+   - Added `POST /personal/push/test` and `pushConfigured` view-model state to `WatchlistController`.
+3. **Subdirectory-Isolated Service Worker & Client Opt-In UI**:
+   - Added `public/push/onesignal/OneSignalSDKWorker.js` scoped to `/push/onesignal/` so `public/sw.js` offline caching remains unaffected, plus `no-cache` headers and `res.locals` exposure of `oneSignalAppId` (never exposing the REST API key) in `src/main.ts`.
+   - Added `public/js/truelabel-onesignal.js`, layout hooks in `src/shared/views/layouts/main.hbs`, and shared `src/shared/views/partials/_push_alerts_bar.hbs` embedded into `watchlist.hbs` and `notifications.hbs`.
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit` & `npm run build` (`build:css` + `nest build`).
+  - `npm test` (43/43 suites, 377/377 unit tests).
+  - `DB_TYPE=sqlite npm run test:e2e -- test/personal-food.e2e-spec.ts` (3/3 E2E tests).

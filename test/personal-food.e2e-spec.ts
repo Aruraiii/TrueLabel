@@ -28,6 +28,7 @@ describe('Personal Food Watchlist, History & Alerts (E2E Integration Test - F20)
     await request(app.getHttpServer()).get('/personal/watchlist').expect(401);
     await request(app.getHttpServer()).get('/personal/history').expect(401);
     await request(app.getHttpServer()).get('/personal/notifications').expect(401);
+    await request(app.getHttpServer()).post('/personal/push/test').expect(401);
   });
 
   it('should forbid manufacturer accounts (403) from accessing consumer watchlist & alerts', async () => {
@@ -37,6 +38,7 @@ describe('Personal Food Watchlist, History & Alerts (E2E Integration Test - F20)
     await agent.get('/personal/watchlist').expect(403);
     await agent.get('/personal/history').expect(403);
     await agent.get('/personal/notifications').expect(403);
+    await agent.post('/personal/push/test').expect(403);
   });
 
   it('should record scan history on product lookup, support watchlist toggle/mute, and skip empty-week digests', async () => {
@@ -103,5 +105,16 @@ describe('Personal Food Watchlist, History & Alerts (E2E Integration Test - F20)
       .send({ productId })
       .expect(201);
     expect(jsonToggleRes.body).toMatchObject({ ok: true, watching: false });
+
+    const pushTestRes = await agent
+      .post('/personal/push/test')
+      .set('Accept', 'application/json')
+      .send({})
+      .expect(201);
+    expect(pushTestRes.body).toMatchObject({
+      ok: false,
+      skipped: true,
+      reason: 'not_configured',
+    });
   });
 });

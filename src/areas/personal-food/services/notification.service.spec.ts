@@ -10,6 +10,7 @@ import { FoodProduct } from '../../food-catalog/models/food-product.entity';
 import { FoodSafetyDocument } from '../../food-safety/models/food-safety-document.entity';
 import { WatchAlertEngine } from './watch-alert.engine';
 import { WeeklyDigestEngine } from './weekly-digest.engine';
+import { OneSignalPushService } from './onesignal-push.service';
 
 describe('NotificationService (Unit Tests)', () => {
   let service: NotificationService;
@@ -18,6 +19,7 @@ describe('NotificationService (Unit Tests)', () => {
   let profileRepo: any;
   let productRepo: any;
   let documentRepo: any;
+  let oneSignalPush: any;
 
   beforeEach(async () => {
     notificationRepo = {
@@ -43,6 +45,10 @@ describe('NotificationService (Unit Tests)', () => {
     documentRepo = {
       find: jest.fn().mockResolvedValue([]),
     };
+    oneSignalPush = {
+      isConfigured: jest.fn().mockReturnValue(true),
+      sendToUsers: jest.fn().mockResolvedValue({ attempted: 1, sent: 1, skipped: false }),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -54,6 +60,7 @@ describe('NotificationService (Unit Tests)', () => {
         { provide: getRepositoryToken(PreferenceProfile), useValue: profileRepo },
         { provide: getRepositoryToken(FoodProduct), useValue: productRepo },
         { provide: getRepositoryToken(FoodSafetyDocument), useValue: documentRepo },
+        { provide: OneSignalPushService, useValue: oneSignalPush },
       ],
     }).compile();
 
@@ -86,6 +93,34 @@ describe('NotificationService (Unit Tests)', () => {
       const savedBatch = notificationRepo.save.mock.calls[0][0];
       expect(savedBatch).toHaveLength(1);
       expect(savedBatch[0].userId).toBe(2);
+      expect(oneSignalPush.sendToUsers).toHaveBeenCalledWith(
+        [2],
+        expect.objectContaining({
+          title: 'Score dropped',
+          type: 'score_change',
+          severity: 'warning',
+          productId: 5,
+          linkUrl: '/catalog/product/5',
+        }),
+      );
+    });
+
+    it('should not dispatch OneSignal push when no eligible unmuted watchers exist', async () => {
+      // Arrange
+      watchlistRepo.find.mockResolvedValue([]);
+
+      // Act
+      const sent = await service.notifyWatchersOfProductChange({
+        productId: 9,
+        type: 'product_status',
+        severity: 'critical',
+        title: 'Product banned',
+        message: 'Banned by admin',
+      });
+
+      // Assert
+      expect(sent).toBe(0);
+      expect(oneSignalPush.sendToUsers).not.toHaveBeenCalled();
     });
   });
 
@@ -106,6 +141,7 @@ describe('NotificationService (Unit Tests)', () => {
       expect(res.generated).toBe(false);
       expect(res.reason).toBe('empty_week');
       expect(notificationRepo.save).not.toHaveBeenCalled();
+      expect(oneSignalPush.sendToUsers).not.toHaveBeenCalled();
     });
 
     it('should create a weekly_digest notification when qualifying events exist', async () => {
@@ -136,6 +172,13 @@ describe('NotificationService (Unit Tests)', () => {
       expect(res.reason).toBe('sent');
       expect(notificationRepo.save).toHaveBeenCalled();
       expect(profileRepo.save).toHaveBeenCalled();
+      expect(oneSignalPush.sendToUsers).toHaveBeenCalledWith(
+        [5],
+        expect.objectContaining({
+          type: 'weekly_digest',
+          linkUrl: '/personal/notifications',
+        }),
+      );
     });
   });
 
