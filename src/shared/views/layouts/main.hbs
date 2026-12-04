@@ -31,7 +31,12 @@
   </script>
   <link rel="stylesheet" href="/css/style.css{{#if assetVersion}}?v={{assetVersion}}{{/if}}">
 </head>
-<body class="bg-[#FBFBFB] dark:bg-[#090d16] text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-emerald-100 dark:selection:bg-emerald-950 selection:text-emerald-900 dark:selection:text-emerald-200">
+<body
+  class="bg-[#FBFBFB] dark:bg-[#090d16] text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-emerald-100 dark:selection:bg-emerald-950 selection:text-emerald-900 dark:selection:text-emerald-200"
+  {{#if oneSignalAppId}}data-onesignal-app-id="{{oneSignalAppId}}"{{/if}}
+  {{#if oneSignalExternalId}}data-onesignal-external-id="{{oneSignalExternalId}}"{{/if}}
+  data-onesignal-eligible="{{#if oneSignalEligible}}true{{else}}false{{/if}}"
+>
 
   <!-- Global Header Navigation -->
   {{> navbar}}
@@ -73,6 +78,10 @@
   <script src="/js/truelabel-cursor.js{{#if assetVersion}}?v={{assetVersion}}{{/if}}" defer></script>
   <script src="/js/truelabel-actions.js{{#if assetVersion}}?v={{assetVersion}}{{/if}}" defer></script>
   <script src="/js/truelabel-offline.js{{#if assetVersion}}?v={{assetVersion}}{{/if}}" defer></script>
+  {{#if oneSignalAppId}}
+    <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  {{/if}}
+  <script src="/js/truelabel-onesignal.js{{#if assetVersion}}?v={{assetVersion}}{{/if}}" defer></script>
 
 </body>
 </html>

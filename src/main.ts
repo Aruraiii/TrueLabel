@@ -23,13 +23,17 @@ async function bootstrap() {
   // HTTP gzip/deflate compression for SSR HTML, CSS, and client JS
   app.use(compression());
 
-  // Serve static assets with immutable caching; keep sw.js / manifest.json fresh
+  // Serve static assets with immutable caching; keep service workers & manifest fresh
   app.useStaticAssets(join(__dirname, '..', 'public'), {
     maxAge: isProduction ? '365d' : '1h',
     immutable: isProduction,
     etag: true,
     setHeaders: (res, filePath) => {
-      if (filePath.endsWith('sw.js') || filePath.endsWith('manifest.json')) {
+      if (
+        filePath.endsWith('sw.js') ||
+        filePath.endsWith('OneSignalSDKWorker.js') ||
+        filePath.endsWith('manifest.json')
+      ) {
         res.setHeader('Cache-Control', 'no-cache, must-revalidate');
       }
     },
@@ -140,6 +144,15 @@ async function bootstrap() {
     res.locals.assetVersion = assetVersion;
     res.locals.enableDemoSwitcher =
       process.env.NODE_ENV !== 'production' || process.env.ENABLE_DEMO_SWITCHER === 'true';
+    const oneSignalAppId = (process.env.ONESIGNAL_APP_ID || '').trim();
+    const sessionUser = req.session?.user;
+    const isPushEligibleRole =
+      sessionUser && (sessionUser.role === 'consumer' || sessionUser.role === 'admin');
+    res.locals.oneSignalAppId = oneSignalAppId;
+    res.locals.oneSignalExternalId = isPushEligibleRole
+      ? `truelabel_user_${sessionUser.id}`
+      : '';
+    res.locals.oneSignalEligible = Boolean(isPushEligibleRole);
     next();
   });
 

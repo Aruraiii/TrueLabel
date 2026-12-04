@@ -25,6 +25,7 @@ import {
   WeeklyDigestEngine,
   WeeklyDigestPayload,
 } from './weekly-digest.engine';
+import { OneSignalPushService } from './onesignal-push.service';
 
 export interface ProductChangeNotificationEvent {
   productId: number;
@@ -74,6 +75,7 @@ export class NotificationService {
     @Optional() private readonly watchAlertEngine?: WatchAlertEngine,
     @Optional() private readonly weeklyDigestEngine?: WeeklyDigestEngine,
     @Optional() private readonly cache?: AppCacheService,
+    @Optional() private readonly oneSignalPush?: OneSignalPushService,
   ) {}
 
   private get alertEngine(): WatchAlertEngine {
@@ -224,6 +226,20 @@ export class NotificationService {
     }
 
     await this.notificationRepo.save(toCreate);
+    if (this.oneSignalPush) {
+      await this.oneSignalPush.sendToUsers(
+        toCreate.map((n) => n.userId),
+        {
+          title: event.title,
+          message: event.message,
+          type: event.type,
+          severity: event.severity,
+          productId: event.productId,
+          linkUrl: event.linkUrl || `/catalog/product/${event.productId}`,
+          sourceRef: event.sourceRef || null,
+        },
+      );
+    }
     return toCreate.length;
   }
 
@@ -381,6 +397,30 @@ export class NotificationService {
     if (toSave.length === 0) return 0;
 
     await this.notificationRepo.save(toSave);
+    if (this.oneSignalPush) {
+      if (toSave.length === 1) {
+        const single = toSave[0];
+        await this.oneSignalPush.sendToUsers([userId], {
+          title: single.title,
+          message: single.message,
+          type: 'cert_expiry',
+          severity: single.severity,
+          productId: single.productId,
+          linkUrl: single.linkUrl,
+          sourceRef: single.sourceRef,
+        });
+      } else {
+        const hasCritical = toSave.some((n) => n.severity === 'critical');
+        await this.oneSignalPush.sendToUsers([userId], {
+          title: `${toSave.length} watched foods have certificate expiry alerts`,
+          message: `Manufacturer safety certificates for ${toSave.length} watched foods require attention.`,
+          type: 'cert_expiry',
+          severity: hasCritical ? 'critical' : 'warning',
+          linkUrl: '/personal/notifications?type=cert_expiry',
+          sourceRef: `cert_expiry_batch_${userId}_${toSave.length}`,
+        });
+      }
+    }
     return toSave.length;
   }
 
@@ -460,6 +500,17 @@ export class NotificationService {
 
     profile.lastDigestSentAt = referenceDate;
     await this.profileRepo.save(profile);
+
+    if (this.oneSignalPush) {
+      await this.oneSignalPush.sendToUsers([userId], {
+        title: payload.headline,
+        message: `${payload.summaryText}${highlightsSummary}`,
+        type: 'weekly_digest',
+        severity: payload.highestSeverity,
+        linkUrl: '/personal/notifications',
+        sourceRef: payload.sourceRef,
+      });
+    }
 
     return {
       generated: true,
