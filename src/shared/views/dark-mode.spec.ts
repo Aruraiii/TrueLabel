@@ -98,6 +98,30 @@ describe('Dark Mode System Architecture', () => {
       expect(cssContent).toContain('html.dark .brand-logo-light');
       expect(cssContent).toContain('html.dark .brand-logo-dark');
     });
+
+    it('should define dark mode gradient overrides for all role persona panels including admin', () => {
+      expect(cssContent).toContain('html.dark .from-slate-100\\/90');
+      expect(cssContent).toContain('html.dark .from-blue-50\\/80');
+      expect(cssContent).toContain('html.dark .from-emerald-50\\/80');
+      expect(cssContent).toContain('html.dark .from-amber-50\\/80');
+      expect(cssContent).toContain('html.dark .via-white');
+      expect(cssContent).toContain('html.dark .to-slate-50');
+    });
+
+    it('should define dark mode overrides for indigo, -950/-600 text, -200/-50* surfaces, and hover states', () => {
+      expect(cssContent).toContain('html.dark .text-indigo-900');
+      expect(cssContent).toContain('html.dark .text-indigo-700');
+      expect(cssContent).toContain('html.dark .bg-indigo-50');
+      expect(cssContent).toContain('html.dark .text-emerald-950');
+      expect(cssContent).toContain('html.dark .text-rose-950');
+      expect(cssContent).toContain('html.dark .bg-slate-200');
+      expect(cssContent).toContain('html.dark .bg-emerald-200');
+      expect(cssContent).toContain('html.dark .bg-rose-200');
+      expect(cssContent).toContain('html.dark .hover\\:bg-slate-50\\/60:hover');
+      expect(cssContent).toContain('html.dark .hover\\:bg-slate-50\\/70:hover');
+      expect(cssContent).toContain('html.dark .hover\\:bg-slate-200:hover');
+      expect(cssContent).toContain('html.dark a.bg-slate-900');
+    });
   });
 
   describe('Brand Logo & Favicon Integration', () => {
