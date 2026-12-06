@@ -54,6 +54,7 @@ describe('Food Catalog, Ingredient Analysis & Food Comparison (E2E Integration T
     expect(response.text).toContain('Food Catalog & Transparency Discovery');
     expect(response.text).toContain('Oatly');
     expect(response.text).toContain('Barista Edition Oat Drink');
+    expect(response.text).toContain('data-lazy-barcode="7394376311482"');
   });
 
   it('GET /catalog?minScore=80 and empty query params (?q=&minScore=) should apply numeric coercion and return 200 OK', async () => {
@@ -126,6 +127,7 @@ describe('Food Catalog, Ingredient Analysis & Food Comparison (E2E Integration T
       .expect(200);
 
     expect(response.text).toContain('Barista Edition Oat Drink');
+    expect(response.text).toContain('data-lazy-barcode="7394376311482"');
     expect(response.text).toContain('Nutrition Facts');
     expect(response.text).toContain('Ingredient, additive &amp; allergen analysis');
     expect(response.text).toContain('Rule base coverage:');

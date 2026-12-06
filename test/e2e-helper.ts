@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as crypto from 'crypto';
 import * as session from 'express-session';
 import * as hbs from 'hbs';
+import { BarcodeSvgGenerator } from '../src/areas/food-catalog/services/barcode-svg.generator';
 
 export function configureE2eApp(app: INestApplication): void {
   (app as any).setBaseViewsDir(join(__dirname, '..', 'src'));
@@ -42,6 +43,12 @@ export function configureE2eApp(app: INestApplication): void {
   hbs.registerHelper('add', (a, b) => Number(a) + Number(b));
   hbs.registerHelper('subtract', (a, b) => Number(a) - Number(b));
   hbs.registerHelper('urlEncode', (val: any) => encodeURIComponent(String(val || '')));
+  hbs.registerHelper('barcodeSvg', (barcode: any, mode?: any) => {
+    const isCompact = mode === 'compact';
+    return new hbs.handlebars.SafeString(
+      BarcodeSvgGenerator.renderSvg(String(barcode || ''), { compact: isCompact }),
+    );
+  });
   hbs.registerHelper('includes', (arr: any, val: any) => {
     if (!arr) return false;
     if (Array.isArray(arr)) {

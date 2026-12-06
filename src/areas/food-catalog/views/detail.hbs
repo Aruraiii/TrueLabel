@@ -238,23 +238,39 @@
       {{/if}}
     </div>
 
-    <!-- Explainable Food Quality Score Seal -->
-    <div class="flex flex-col items-center justify-center p-5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-center min-w-[185px] self-stretch md:self-auto">
-      <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Quality score</span>
-      <div class="text-4xl font-black mt-1 font-mono {{#if (gte product.qualityScore 80)}}text-emerald-800 dark:text-emerald-400{{else}}{{#if (gte product.qualityScore 60)}}text-amber-800 dark:text-amber-400{{else}}text-rose-800 dark:text-rose-400{{/if}}{{/if}}">
-        {{product.qualityScore}}<span class="text-base text-slate-400 font-normal font-sans">/100</span>
-      </div>
-      <div class="text-xs font-semibold mt-1 {{#if (gte product.qualityScore 80)}}text-emerald-800 dark:text-emerald-300{{else}}{{#if (gte product.qualityScore 60)}}text-amber-800 dark:text-amber-300{{else}}text-rose-800 dark:text-rose-400{{/if}}{{/if}}">
-        {{#if (gte product.qualityScore 80)}}Tier 1: High transparency{{else}}{{#if (gte product.qualityScore 60)}}Tier 2: Moderate quality{{else}}Tier 3: Elevated processing{{/if}}{{/if}}
-      </div>
-      {{#if scoreBreakdown}}
-        {{#if scoreBreakdown.isProvisional}}
-          <span class="text-[11px] font-semibold text-amber-700 dark:text-amber-300 mt-1">Provisional components active</span>
+    <!-- Explainable Food Quality Score Seal & Generated Barcode Label -->
+    <div class="flex flex-col sm:flex-row md:flex-col items-stretch gap-3 min-w-[210px] w-full md:w-auto self-stretch md:self-auto">
+      <div class="flex flex-col items-center justify-center p-5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-center flex-1">
+        <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Quality score</span>
+        <div class="text-4xl font-black mt-1 font-mono {{#if (gte product.qualityScore 80)}}text-emerald-800 dark:text-emerald-400{{else}}{{#if (gte product.qualityScore 60)}}text-amber-800 dark:text-amber-400{{else}}text-rose-800 dark:text-rose-400{{/if}}{{/if}}">
+          {{product.qualityScore}}<span class="text-base text-slate-400 font-normal font-sans">/100</span>
+        </div>
+        <div class="text-xs font-semibold mt-1 {{#if (gte product.qualityScore 80)}}text-emerald-800 dark:text-emerald-300{{else}}{{#if (gte product.qualityScore 60)}}text-amber-800 dark:text-amber-300{{else}}text-rose-800 dark:text-rose-400{{/if}}{{/if}}">
+          {{#if (gte product.qualityScore 80)}}Tier 1: High transparency{{else}}{{#if (gte product.qualityScore 60)}}Tier 2: Moderate quality{{else}}Tier 3: Elevated processing{{/if}}{{/if}}
+        </div>
+        {{#if scoreBreakdown}}
+          {{#if scoreBreakdown.isProvisional}}
+            <span class="text-[11px] font-semibold text-amber-700 dark:text-amber-300 mt-1">Provisional components active</span>
+          {{else}}
+            <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 mt-1">All 5 signals verified</span>
+          {{/if}}
         {{else}}
-          <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 mt-1">All 5 signals verified</span>
+          <span class="text-[11px] text-slate-400 mt-0.5">Rule-based quality score</span>
         {{/if}}
-      {{else}}
-        <span class="text-[11px] text-slate-400 mt-0.5">Rule-based quality score</span>
+      </div>
+
+      {{#if product.barcode}}
+        <div class="p-3 rounded-xl bg-white border border-slate-200 dark:border-slate-700 text-center flex flex-col items-center justify-center w-full max-w-[236px] md:w-[236px]">
+          <div
+            data-lazy-barcode="{{product.barcode}}"
+            data-barcode-mode="full"
+            data-barcode-rendered="false"
+            aria-label="Barcode {{product.barcode}}"
+            class="w-[210px] max-w-full h-[68px] flex items-center justify-center bg-white text-xs font-mono font-bold text-slate-800 tracking-wider select-none"
+          >
+            {{product.barcode}}
+          </div>
+        </div>
       {{/if}}
     </div>
   </div>
