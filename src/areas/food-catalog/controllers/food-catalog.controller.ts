@@ -25,6 +25,7 @@ import {
   CompatibilityBasis,
   CompatibilityCheckerService,
 } from '../../personal-food/services/compatibility-checker.service';
+import { RecommendationService } from '../../personal-food/services/recommendation.service';
 import { WatchlistService } from '../../personal-food/services/watchlist.service';
 import { ScanHistoryService } from '../../personal-food/services/scan-history.service';
 import { ScanResultStatus } from '../../personal-food/models/food-scan-history.entity';
@@ -51,6 +52,7 @@ export class FoodCatalogController {
     @Optional() private readonly watchlistService?: WatchlistService,
     @Optional() private readonly scanHistoryService?: ScanHistoryService,
     @Optional() private readonly compatibilityChecker?: CompatibilityCheckerService,
+    @Optional() private readonly recommendationService?: RecommendationService,
   ) {}
 
   private get analyzer(): IngredientAnalyzerService {
@@ -482,6 +484,12 @@ export class FoodCatalogController {
         ? this.preferenceService.checkProductCompatibility(userProfile, product, cleanBasis)
         : null;
 
+    const betterFitAlternatives = this.recommendationService
+      ? await this.recommendationService
+          .getQuickAlternativesForProduct(product, userProfile, 3)
+          .catch(() => null)
+      : null;
+
     return {
       title: `${product.name} (${product.brand}) — TrueLabel`,
       activeNav: 'catalog',
@@ -496,6 +504,7 @@ export class FoodCatalogController {
       compatibilityReport,
       compatibilityBasis: cleanBasis,
       isPer100gBasis: cleanBasis === 'per_100g',
+      betterFitAlternatives,
       userProfile,
       watchState,
       reviewSummary,
