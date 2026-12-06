@@ -33,6 +33,20 @@ describe('PreferenceController (Unit Tests)', () => {
       updateProfile: jest.fn(),
       findByUserId: jest.fn(),
       evaluateProductConflict: jest.fn(),
+      listCatalogProductsForCompatibility: jest.fn().mockResolvedValue([
+        { id: 10, name: 'Cola', brand: 'Co', category: 'Beverages', qualityScore: 40 },
+      ]),
+      loadProductForCompatibility: jest.fn().mockResolvedValue({
+        id: 10,
+        name: 'Cola',
+        brand: 'Co',
+        category: 'Beverages',
+      }),
+      checkProductCompatibility: jest.fn().mockReturnValue({
+        overallVerdict: 'compatible',
+        verdictLabel: 'Compatible with Targets',
+        nutrientRows: [],
+      }),
       calculateMetabolicPlan: jest.fn().mockReturnValue({
         isCalculated: false,
         bmr: null,
@@ -178,6 +192,23 @@ describe('PreferenceController (Unit Tests)', () => {
         expect.objectContaining({
           error: 'Database write error',
         }),
+      );
+    });
+  });
+
+  describe('Feature F18: getCompatibilityChecker', () => {
+    it('evaluates compatibility on requested per_100g basis', async () => {
+      service.findOrCreate.mockResolvedValue(mockProfile as any);
+      const req: any = { session: { user: { id: 5, role: 'consumer' } } };
+
+      const vm = await controller.getCompatibilityChecker(req, '10', 'per_100g');
+
+      expect(vm.activeNav).toBe('compatibility');
+      expect(vm.isPer100g).toBe(true);
+      expect(service.checkProductCompatibility).toHaveBeenCalledWith(
+        mockProfile,
+        expect.objectContaining({ id: 10 }),
+        'per_100g',
       );
     });
   });

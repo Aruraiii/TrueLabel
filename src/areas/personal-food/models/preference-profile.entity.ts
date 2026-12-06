@@ -45,6 +45,13 @@ export class PreferenceProfile {
   @Column({ type: 'float', nullable: true })
   minProteinPerServing: number | null;
 
+  // Feature F18: Extended Nutrient Targets (Saturated Fat ceiling & Dietary Fiber floor)
+  @Column({ type: 'float', nullable: true })
+  maxSaturatedFatPerServing?: number | null;
+
+  @Column({ type: 'float', nullable: true })
+  minFiberPerServing?: number | null;
+
   // Body Metrics Foundation (for Mifflin-St Jeor metabolic computation)
   @Column({ type: 'int', nullable: true })
   age: number | null;

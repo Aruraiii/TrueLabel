@@ -18,8 +18,11 @@ import {
   STANDARD_ALLERGENS,
   STANDARD_DIETS,
 } from '../services/preference.service';
+import { CompatibilityBasis } from '../services/compatibility-checker.service';
 import { UpdatePreferenceProfileDto } from '../models/dto/update-preference-profile.dto';
 import { AuthenticatedGuard } from '../../../common/guards/authenticated.guard';
+import { RolesGuard } from '../../../common/guards/roles.guard';
+import { Roles } from '../../../common/decorators/roles.decorator';
 
 @Controller('personal')
 export class PreferenceController {
@@ -111,6 +114,48 @@ export class PreferenceController {
         user: req.session.user,
       });
     }
+  }
+
+  /**
+   * Feature F18: Nutrition & Dietary Compatibility Checker
+   */
+  @Get('compatibility')
+  @UseGuards(AuthenticatedGuard, RolesGuard)
+  @Roles('consumer', 'admin')
+  @Render('areas/personal-food/views/compatibility')
+  async getCompatibilityChecker(
+    @Req() req: Request,
+    @Query('productId') productId?: string,
+    @Query('basis') basis?: string,
+  ) {
+    const user = req.session.user;
+    const cleanBasis: CompatibilityBasis = basis === 'per_100g' ? 'per_100g' : 'per_serving';
+    const [profile, pickerProducts] = await Promise.all([
+      this.preferenceService.findOrCreate(user.id),
+      this.preferenceService.listCatalogProductsForCompatibility(),
+    ]);
+
+    const parsedId = productId ? Number(productId) : pickerProducts[0]?.id;
+    const product = parsedId
+      ? await this.preferenceService.loadProductForCompatibility(parsedId)
+      : null;
+
+    const report = product
+      ? this.preferenceService.checkProductCompatibility(profile, product, cleanBasis)
+      : null;
+
+    return {
+      title: 'Nutrition & Dietary Compatibility Checker — TrueLabel',
+      activeNav: 'compatibility',
+      user,
+      profile,
+      pickerProducts,
+      selectedProductId: product?.id || null,
+      product,
+      basis: cleanBasis,
+      isPer100g: cleanBasis === 'per_100g',
+      report,
+    };
   }
 }
 

@@ -6,12 +6,15 @@ import { WatchlistItem } from './models/watchlist-item.entity';
 import { FoodScanHistory } from './models/food-scan-history.entity';
 import { Notification } from './models/notification.entity';
 import { FoodProduct } from '../food-catalog/models/food-product.entity';
+import { Ingredient } from '../food-catalog/models/ingredient.entity';
+import { NutritionFact } from '../food-catalog/models/nutrition-fact.entity';
 import { FoodSafetyDocument } from '../food-safety/models/food-safety-document.entity';
 import { PreferenceService } from './services/preference.service';
 import { PreferenceController } from './controllers/preference.controller';
 import { WatchlistController } from './controllers/watchlist.controller';
 import { ConflictEvaluatorService } from './services/conflict-evaluator.service';
 import { MetabolicCalculatorService } from './services/metabolic-calculator.service';
+import { CompatibilityCheckerService } from './services/compatibility-checker.service';
 import { WatchAlertEngine } from './services/watch-alert.engine';
 import { WeeklyDigestEngine } from './services/weekly-digest.engine';
 import { WatchlistService } from './services/watchlist.service';
@@ -27,6 +30,8 @@ import { OneSignalPushService } from './services/onesignal-push.service';
       FoodScanHistory,
       Notification,
       FoodProduct,
+      Ingredient,
+      NutritionFact,
       FoodSafetyDocument,
     ]),
   ],
@@ -35,6 +40,7 @@ import { OneSignalPushService } from './services/onesignal-push.service';
     PreferenceService,
     ConflictEvaluatorService,
     MetabolicCalculatorService,
+    CompatibilityCheckerService,
     WatchAlertEngine,
     WeeklyDigestEngine,
     WatchlistService,
@@ -46,6 +52,7 @@ import { OneSignalPushService } from './services/onesignal-push.service';
     PreferenceService,
     ConflictEvaluatorService,
     MetabolicCalculatorService,
+    CompatibilityCheckerService,
     WatchAlertEngine,
     WeeklyDigestEngine,
     WatchlistService,

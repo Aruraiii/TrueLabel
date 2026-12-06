@@ -102,6 +102,22 @@ export class UpdatePreferenceProfileDto {
   @Transform(toNullableNumber)
   @ValidateIf((o, v) => v !== null && v !== undefined)
   @IsNumber()
+  @Min(0)
+  @Max(100)
+  maxSaturatedFatPerServing?: number | null;
+
+  @IsOptional()
+  @Transform(toNullableNumber)
+  @ValidateIf((o, v) => v !== null && v !== undefined)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  minFiberPerServing?: number | null;
+
+  @IsOptional()
+  @Transform(toNullableNumber)
+  @ValidateIf((o, v) => v !== null && v !== undefined)
+  @IsNumber()
   @Min(1)
   @Max(120)
   age?: number | null;
