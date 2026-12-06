@@ -22,7 +22,7 @@
   <img src="https://img.shields.io/badge/TypeORM-0.3-FE0803?style=flat-square" alt="TypeORM" />
   <img src="https://img.shields.io/badge/Handlebars-SSR-F0772B?style=flat-square&logo=handlebarsdotjs&logoColor=white" alt="Handlebars SSR" />
   <img src="https://img.shields.io/badge/Tailwind_CSS-Light%20%2F%20Dark-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
-  <img src="https://img.shields.io/badge/Jest-50_unit_%2B_6_E2E_suites-C21325?style=flat-square&logo=jest&logoColor=white" alt="Jest Tests" />
+  <img src="https://img.shields.io/badge/Jest-51_unit_%2B_6_E2E_suites-C21325?style=flat-square&logo=jest&logoColor=white" alt="Jest Tests" />
 </p>
 
 <p>
@@ -334,7 +334,7 @@ npm test
 npm run test:e2e
 ```
 
-- **50 unit test suites** (`427` unit tests in `src/**/*.spec.ts`)
+- **51 unit test suites** (`432` unit tests in `src/**/*.spec.ts`)
 - **6 E2E integration test suites** (`29` E2E tests across `test/catalog.e2e-spec.ts`, `test/safety.e2e-spec.ts`, `test/personal-food.e2e-spec.ts`, `test/f17-recommendations.e2e-spec.ts`, `test/f18-compatibility.e2e-spec.ts`, `test/n4-diet-plan.e2e-spec.ts`)
 
 ---

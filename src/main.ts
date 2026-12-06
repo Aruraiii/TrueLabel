@@ -11,6 +11,7 @@ import { AppModule } from './app.module';
 import { AuthExceptionFilter } from './common/filters/auth-exception.filter';
 import { CsrfGuard } from './common/guards/csrf.guard';
 import { RedisSessionStore } from './common/cache/redis-session.store';
+import { BarcodeSvgGenerator } from './areas/food-catalog/services/barcode-svg.generator';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -81,6 +82,12 @@ async function bootstrap() {
   hbs.registerHelper('add', (a, b) => Number(a) + Number(b));
   hbs.registerHelper('subtract', (a, b) => Number(a) - Number(b));
   hbs.registerHelper('urlEncode', (val: any) => encodeURIComponent(String(val || '')));
+  hbs.registerHelper('barcodeSvg', (barcode: any, mode?: any) => {
+    const isCompact = mode === 'compact';
+    return new hbs.handlebars.SafeString(
+      BarcodeSvgGenerator.renderSvg(String(barcode || ''), { compact: isCompact }),
+    );
+  });
   hbs.registerHelper('includes', (arr: any, val: any) => {
     if (!arr) return false;
     if (Array.isArray(arr)) {

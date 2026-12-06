@@ -1668,3 +1668,18 @@
   - `./node_modules/.bin/tsc --noEmit` & `npm run build` passed.
   - `npm test`: **50/50 test suites passed, 427/427 unit tests passed**.
   - `DB_TYPE=sqljs npm run test:e2e -- test/f17-recommendations.e2e-spec.ts`: **3/3 E2E tests passed**.
+
+---
+
+### Entry 079 | 2026-12-07 01:10:00 +06:00 | Generated Scannable Barcode SVG on Food Catalog Cards & Dossiers
+
+**What**: Added deterministic, standards-compliant vector barcode generation (`EAN-13`, `EAN-8`, and `Code 128B` fallback) rendered directly onto every food card and product detail view:
+1. **Pure SVG Barcode Generator (`src/areas/food-catalog/services/barcode-svg.generator.ts`)**:
+   - Implemented `BarcodeSvgGenerator` (plus unit tests in `barcode-svg.generator.spec.ts`) generating crisp `#0F172A` bars on a `#FFFFFF` quiet-zone label with authentic EAN-13/EAN-8 guard bars, Code 128B checksum encoding for 12-digit UPC-A and custom SKUs, and XML-escaped digits.
+2. **Handlebars Helper & View Integration**:
+   - Registered `barcodeSvg` helper in `src/main.ts` and `test/e2e-helper.ts`.
+   - Rendered compact clickable scannable barcode labels on every catalog card in `src/shared/views/partials/_food_card.hbs` and full barcode labels beside the quality score seal in `src/areas/food-catalog/views/detail.hbs`.
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit` & `npm run build` passed.
+  - `npm test`: **51/51 test suites passed, 432/432 unit tests passed**.
+  - `DB_TYPE=sqljs npm run test:e2e -- test/catalog.e2e-spec.ts`: **16/16 E2E tests passed**.
