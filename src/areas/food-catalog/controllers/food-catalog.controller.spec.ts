@@ -36,6 +36,8 @@ describe('FoodCatalogController (Unit Tests)', () => {
     catalogService = {
       searchAndFilter: jest.fn(),
       findByBarcode: jest.fn(),
+      findByBarcodeWithFallback: jest.fn(),
+      getSampleScanBarcodes: jest.fn().mockResolvedValue([mockProduct]),
       findById: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -504,6 +506,63 @@ describe('FoodCatalogController (Unit Tests)', () => {
       expect(mockRes.redirect).toHaveBeenCalledWith(
         expect.stringContaining('/dashboard/admin?tab=catalog&success='),
       );
+    });
+  });
+
+  describe('Barcode Camera OCR Scanner Routes (Public Access)', () => {
+    it('getScanPage should render scan view for unauthenticated guests with sample barcodes', async () => {
+      const mockReq = { session: {} } as any;
+      const result = await controller.getScanPage(mockReq, '7394376311482');
+
+      expect(result.activeNav).toBe('scan');
+      expect(result.initialBarcode).toBe('7394376311482');
+      expect(result.sampleProducts).toHaveLength(1);
+      expect(result.user).toBeNull();
+    });
+
+    it('lookupBarcodeRedirect should redirect to /catalog/barcode/:barcode when barcode is present', async () => {
+      const mockRes = { redirect: jest.fn() } as any;
+
+      await controller.lookupBarcodeRedirect(mockRes, ' 739-4376311482 ');
+
+      expect(mockRes.redirect).toHaveBeenCalledWith('/catalog/barcode/7394376311482');
+    });
+
+    it('lookupBarcodeRedirect should redirect back to /catalog/scan with error when barcode is empty', async () => {
+      const mockRes = { redirect: jest.fn() } as any;
+
+      await controller.lookupBarcodeRedirect(mockRes, '   ');
+
+      expect(mockRes.redirect).toHaveBeenCalledWith(
+        expect.stringContaining('/catalog/scan?error='),
+      );
+    });
+
+    it('apiLookupBarcode should return product dossier summary and URLs when barcode exists', async () => {
+      (catalogService.findByBarcodeWithFallback as jest.Mock).mockResolvedValue(mockProduct);
+      const mockReq = { session: { user: { id: 5, role: 'consumer' } } } as any;
+      (preferenceService.findByUserId as jest.Mock).mockResolvedValue({ id: 1, allergies: [] });
+
+      const result = await controller.apiLookupBarcode('8901234567890', mockReq);
+
+      expect(result.found).toBe(true);
+      expect(result.product?.name).toBe('Pure Oat Milk');
+      expect(result.detailUrl).toBe('/catalog/product/1');
+      expect(result.lookupUrl).toBe('/catalog/barcode/8901234567890');
+      expect(preferenceService.findByUserId).toHaveBeenCalledWith(5);
+    });
+
+    it('apiLookupBarcode should return found=false and search fallback URLs when barcode does not exist', async () => {
+      (catalogService.findByBarcodeWithFallback as jest.Mock).mockResolvedValue(null);
+      const mockReq = { session: {} } as any;
+
+      const result = await controller.apiLookupBarcode('9999999999999', mockReq);
+
+      expect(result.found).toBe(false);
+      expect(result.product).toBeNull();
+      expect(result.detailUrl).toBeNull();
+      expect(result.lookupUrl).toBe('/catalog/barcode/9999999999999');
+      expect(result.catalogSearchUrl).toBe('/catalog?q=9999999999999');
     });
   });
 });

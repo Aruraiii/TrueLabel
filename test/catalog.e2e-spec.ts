@@ -184,4 +184,52 @@ describe('Food Catalog, Ingredient Analysis & Food Comparison (E2E Integration T
     expect(response.text).toContain('Keep Dairy &amp; Plant Milks');
     expect(response.text).not.toContain('Standardized nutrition facts');
   });
+
+  it('GET /catalog/scan should render public camera OCR barcode scanner page for any visitor', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/catalog/scan')
+      .expect(200);
+
+    expect(response.text).toContain('Scan a food barcode');
+    expect(response.text).toContain('OCR Extraction Telemetry');
+    expect(response.text).toContain('/js/truelabel-barcode-scanner.js');
+    expect(response.text).toContain('scanner-manual-form');
+  });
+
+  it('GET /catalog/api/barcode/:barcode should return matched food catalog JSON and handle UPC-A/EAN-13 fallback', async () => {
+    const eanRes = await request(app.getHttpServer())
+      .get('/catalog/api/barcode/7394376311482')
+      .expect(200);
+
+    expect(eanRes.body.found).toBe(true);
+    expect(eanRes.body.gs1Valid).toBe(true);
+    expect(eanRes.body.format).toBe('EAN-13');
+    expect(eanRes.body.product.name).toBe('Barista Edition Oat Drink');
+    expect(eanRes.body.detailUrl).toContain('/catalog/product/');
+    expect(eanRes.body.lookupUrl).toBe('/catalog/barcode/7394376311482');
+
+    // 13-digit leading-zero variant of 12-digit Chobani UPC-A (089470001382)
+    const fallbackRes = await request(app.getHttpServer())
+      .get('/catalog/api/barcode/0089470001382')
+      .expect(200);
+
+    expect(fallbackRes.body.found).toBe(true);
+    expect(fallbackRes.body.product.name).toBe('Non-Fat Plain Greek Yogurt');
+
+    const missRes = await request(app.getHttpServer())
+      .get('/catalog/api/barcode/9999999999999')
+      .expect(200);
+
+    expect(missRes.body.found).toBe(false);
+    expect(missRes.body.product).toBeNull();
+    expect(missRes.body.lookupUrl).toBe('/catalog/barcode/9999999999999');
+  });
+
+  it('GET /catalog/scan/lookup?barcode=... should redirect cleanly to /catalog/barcode/:barcode', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/catalog/scan/lookup?barcode=7394376311482')
+      .expect(302);
+
+    expect(res.header.location).toBe('/catalog/barcode/7394376311482');
+  });
 });

@@ -122,8 +122,16 @@
       </nav>
     </div>
 
-    <!-- Right Controls: User Account & Theme Toggle -->
-    <div class="hidden md:flex items-center gap-3 shrink-0">
+    <!-- Right Controls: Quick Barcode Scan, User Account & Theme Toggle -->
+    <div class="hidden md:flex items-center gap-2.5 shrink-0">
+      <a
+        href="/catalog/scan"
+        class="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors whitespace-nowrap {{#if (eq activeNav 'scan')}}border-emerald-600 bg-emerald-50 text-emerald-800{{else}}border-slate-200 bg-slate-50 hover:border-emerald-600 hover:bg-emerald-50/70 text-slate-700 hover:text-emerald-800{{/if}}"
+        title="Scan food barcode with Camera OCR"
+      >
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 9v6m3-6v6m3-6v6m3-6v6"/></svg>
+        <span>Scan</span>
+      </a>
 
       <!-- Authenticated User Profile Dropdown -->
       {{#if user}}
@@ -298,8 +306,16 @@
 
     </div>
 
-    <!-- Mobile Hamburger Toggle & Quick Theme Toggle -->
+    <!-- Mobile Quick Scan, Theme Toggle & Hamburger Toggle -->
     <div class="flex items-center gap-1.5 lg:hidden">
+      <a
+        href="/catalog/scan"
+        class="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-lg border transition-colors {{#if (eq activeNav 'scan')}}border-emerald-600 bg-emerald-50 text-emerald-800{{else}}border-slate-200 text-slate-700 hover:text-emerald-800 hover:bg-emerald-50{{/if}}"
+        title="Scan barcode with Camera OCR"
+        aria-label="Scan barcode with Camera OCR"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 9v6m3-6v6m3-6v6m3-6v6"/></svg>
+      </a>
       <!-- Quick Theme Toggle for Mobile Header -->
       <button
         id="theme-toggle-mobile-header"
@@ -374,6 +390,13 @@
       </a>
       <a href="/catalog" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 flex items-center justify-between {{#if (eq activeNav 'catalog')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">
         <span>Food Catalog</span>
+        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+      </a>
+      <a href="/catalog/scan" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-emerald-50 hover:text-emerald-800 flex items-center justify-between {{#if (eq activeNav 'scan')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">
+        <span class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-emerald-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 9v6m3-6v6m3-6v6m3-6v6"/></svg>
+          <span>Scan Barcode (OCR)</span>
+        </span>
         <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
       </a>
       <a href="/catalog/compare" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 flex items-center justify-between {{#if (eq activeNav 'compare')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">

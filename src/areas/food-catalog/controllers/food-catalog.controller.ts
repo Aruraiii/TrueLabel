@@ -34,6 +34,7 @@ import { ReviewService } from '../../community/services/review.service';
 import { CreateFoodProductDto } from '../models/dto/create-food-product.dto';
 import { SearchFoodProductDto } from '../models/dto/search-food-product.dto';
 import { BanFoodProductDto } from '../models/dto/ban-food-product.dto';
+import { BarcodeOcrParser } from '../services/barcode-ocr-parser';
 import { AuthenticatedGuard } from '../../../common/guards/authenticated.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
@@ -308,6 +309,116 @@ export class FoodCatalogController {
   }
 
   /**
+   * Public Camera + OCR Barcode Scanner Page (Feature F01 & F24)
+   * Accessible to anyone (guests and all authenticated roles).
+   */
+  @Get('scan')
+  @Render('areas/food-catalog/views/scan')
+  async getScanPage(
+    @Req() req: Request,
+    @Query('barcode') barcode?: string,
+    @Query('error') error?: string,
+  ) {
+    const sampleProducts =
+      typeof this.catalogService.getSampleScanBarcodes === 'function'
+        ? await this.catalogService.getSampleScanBarcodes(4)
+        : [];
+
+    return {
+      title: 'Barcode Camera Scanner (OCR) — TrueLabel',
+      activeNav: 'scan',
+      sampleProducts,
+      initialBarcode: BarcodeOcrParser.normalizeBarcode(barcode),
+      error: error ? decodeURIComponent(error) : null,
+      user: req.session?.user || null,
+    };
+  }
+
+  /**
+   * Progressive Enhancement Fallback: Manual/Scanner form redirect to /catalog/barcode/:barcode
+   */
+  @Get('scan/lookup')
+  async lookupBarcodeRedirect(
+    @Res() res: Response,
+    @Query('barcode') barcode?: string,
+  ) {
+    const cleanBarcode = BarcodeOcrParser.normalizeBarcode(barcode);
+    if (!cleanBarcode) {
+      return res.redirect(
+        `/catalog/scan?error=${encodeURIComponent('Enter or scan a barcode number to look up a food product.')}`,
+      );
+    }
+    return res.redirect(`/catalog/barcode/${encodeURIComponent(cleanBarcode)}`);
+  }
+
+  /**
+   * Public JSON Barcode Lookup API for live camera OCR scanner
+   */
+  @Get('api/barcode/:barcode')
+  async apiLookupBarcode(
+    @Param('barcode') barcode: string,
+    @Req() req: Request,
+  ) {
+    const cleanBarcode = BarcodeOcrParser.normalizeBarcode(barcode);
+    if (!cleanBarcode) {
+      return {
+        found: false,
+        barcode: '',
+        scannedBarcode: '',
+        gs1Valid: false,
+        format: 'NUMERIC',
+        product: null,
+        userConflict: null,
+        detailUrl: null,
+        lookupUrl: null,
+        catalogSearchUrl: '/catalog',
+      };
+    }
+
+    const product =
+      typeof this.catalogService.findByBarcodeWithFallback === 'function'
+        ? await this.catalogService.findByBarcodeWithFallback(cleanBarcode)
+        : await this.catalogService.findByBarcode(cleanBarcode);
+
+    let userConflict = null;
+    if (product && req.session?.user?.role === 'consumer') {
+      const userProfile = await this.preferenceService.findByUserId(req.session.user.id);
+      if (userProfile) {
+        userConflict = this.preferenceService.evaluateProductConflict(userProfile, product);
+      }
+    }
+
+    const resolvedBarcode = product ? product.barcode : cleanBarcode;
+    return {
+      found: Boolean(product),
+      barcode: resolvedBarcode,
+      scannedBarcode: cleanBarcode,
+      gs1Valid: BarcodeOcrParser.isValidGs1CheckDigit(cleanBarcode),
+      format: BarcodeOcrParser.detectFormat(cleanBarcode),
+      product: product
+        ? {
+            id: product.id,
+            name: product.name,
+            brand: product.brand,
+            category: product.category,
+            barcode: product.barcode,
+            status: product.status,
+            qualityScore: product.qualityScore,
+            servingSize: product.servingSize,
+            servingUnit: product.servingUnit,
+            dietaryTags: product.dietaryTags || [],
+            banReason: product.banReason || null,
+            ingredientCount: (product.ingredients || []).length,
+          }
+        : null,
+      userConflict,
+      detailUrl: product ? `/catalog/product/${product.id}` : null,
+      lookupUrl: `/catalog/barcode/${encodeURIComponent(resolvedBarcode)}`,
+      catalogSearchUrl: `/catalog?q=${encodeURIComponent(resolvedBarcode)}`,
+    };
+  }
+
+  /**
    * Barcode Search: Direct lookup or Request-to-Add page
    */
   @Get('barcode/:barcode')
@@ -316,7 +427,11 @@ export class FoodCatalogController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    const product = await this.catalogService.findByBarcode(barcode);
+    const cleanBarcode = BarcodeOcrParser.normalizeBarcode(barcode) || barcode.trim();
+    let product = await this.catalogService.findByBarcode(cleanBarcode);
+    if (!product && typeof this.catalogService.findByBarcodeWithFallback === 'function') {
+      product = await this.catalogService.findByBarcodeWithFallback(cleanBarcode);
+    }
     const consumerUser =
       req.session?.user?.role === 'consumer' ? req.session.user : null;
 

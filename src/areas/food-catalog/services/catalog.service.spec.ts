@@ -884,4 +884,67 @@ describe('CatalogService (Unit Tests)', () => {
       });
     });
   });
+
+  describe('findByBarcodeWithFallback & getSampleScanBarcodes (Scanner F01)', () => {
+    it('should resolve exact normalized barcode match first', async () => {
+      // Arrange
+      (productRepo.findOne as jest.Mock).mockResolvedValueOnce(mockProduct);
+
+      // Act
+      const result = await service.findByBarcodeWithFallback(' 890-1234567890 ');
+
+      // Assert
+      expect(result).toEqual(mockProduct);
+      expect(productRepo.findOne).toHaveBeenCalledWith({
+        where: { barcode: '8901234567890' },
+        relations: ['ingredients', 'nutritionFacts'],
+      });
+    });
+
+    it('should fall back to leading-zero UPC-A/EAN-13 equivalent when exact match is absent', async () => {
+      // Arrange
+      const upcProduct = { ...mockProduct, barcode: '089470001382' };
+      (productRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(upcProduct);
+
+      // Act
+      const result = await service.findByBarcodeWithFallback('0089470001382');
+
+      // Assert
+      expect(result).toEqual(upcProduct);
+      expect(productRepo.findOne).toHaveBeenNthCalledWith(1, {
+        where: { barcode: '0089470001382' },
+        relations: ['ingredients', 'nutritionFacts'],
+      });
+      expect(productRepo.findOne).toHaveBeenNthCalledWith(2, {
+        where: { barcode: '089470001382' },
+        relations: ['ingredients', 'nutritionFacts'],
+      });
+    });
+
+    it('should return null when barcode input is empty', async () => {
+      const result = await service.findByBarcodeWithFallback('   ');
+      expect(result).toBeNull();
+      expect(productRepo.findOne).not.toHaveBeenCalled();
+    });
+
+    it('should fetch projected sample scan barcodes for active products', async () => {
+      // Arrange
+      const samples = [{ id: 1, name: 'Pure Oat Milk', brand: 'OatLand', barcode: '8901234567890', category: 'Dairy & Plant Milks', qualityScore: 88 }];
+      (productRepo.find as jest.Mock).mockResolvedValue(samples);
+
+      // Act
+      const result = await service.getSampleScanBarcodes(4);
+
+      // Assert
+      expect(result).toEqual(samples);
+      expect(productRepo.find).toHaveBeenCalledWith({
+        select: ['id', 'name', 'brand', 'barcode', 'category', 'qualityScore'],
+        where: { status: 'active' },
+        order: { qualityScore: 'DESC' },
+        take: 4,
+      });
+    });
+  });
 });

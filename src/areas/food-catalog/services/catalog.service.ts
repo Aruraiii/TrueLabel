@@ -26,6 +26,7 @@ import { NotificationService } from '../../personal-food/services/notification.s
 import { WatchAlertEngine } from '../../personal-food/services/watch-alert.engine';
 import { AppCacheService } from '../../../common/cache/app-cache.service';
 import { DOMAIN_EVENTS } from '../../../common/events/domain-events';
+import { BarcodeOcrParser } from './barcode-ocr-parser';
 
 export interface RuleRecalculationSummary {
   productsEvaluated: number;
@@ -232,6 +233,49 @@ export class CatalogService {
       where: { barcode: cleanBarcode },
       relations: ['ingredients', 'nutritionFacts'],
     });
+  }
+
+  /**
+   * Find product by normalized barcode or GS1 leading-zero equivalent (Feature F01 / Scanner)
+   */
+  async findByBarcodeWithFallback(rawBarcode: string): Promise<FoodProduct | null> {
+    const variants = BarcodeOcrParser.buildEquivalentBarcodes(rawBarcode);
+    if (variants.length === 0) {
+      return null;
+    }
+
+    for (const candidate of variants) {
+      const match = await this.productRepo.findOne({
+        where: { barcode: candidate },
+        relations: ['ingredients', 'nutritionFacts'],
+      });
+      if (match) {
+        return match;
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Fetch lightweight sample active products with barcodes for scanner quick-testing (Feature F01)
+   */
+  async getSampleScanBarcodes(
+    limit = 4,
+  ): Promise<Array<Pick<FoodProduct, 'id' | 'name' | 'brand' | 'barcode' | 'category' | 'qualityScore'>>> {
+    const safeLimit = Math.max(1, Math.min(8, limit));
+    const loader = () =>
+      this.productRepo.find({
+        select: ['id', 'name', 'brand', 'barcode', 'category', 'qualityScore'],
+        where: { status: 'active' },
+        order: { qualityScore: 'DESC' },
+        take: safeLimit,
+      });
+
+    if (this.cache) {
+      return this.cache.getOrSet(`catalog:scan-samples:${safeLimit}`, 5 * 60_000, loader);
+    }
+    return loader();
   }
 
   /**

@@ -1,0 +1,341 @@
+<div class="max-w-6xl mx-auto space-y-6">
+
+  <!-- Page Header -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm">
+    <div class="space-y-1.5 max-w-2xl">
+      <div class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+        <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+        <span>Public Camera OCR Barcode Lookup</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white tracking-tight">
+        Scan a food barcode
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        Point your camera at a packaged food barcode or upload a label photo. TrueLabel reads the printed digits with OCR, verifies the GS1 checksum, and opens the matching food catalog dossier.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+      <a
+        href="/catalog"
+        class="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-emerald-600 dark:hover:border-emerald-500 text-xs font-bold text-slate-800 dark:text-slate-100 transition-colors"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span>Browse food catalog</span>
+      </a>
+      <a
+        href="/catalog/compare"
+        class="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors"
+      >
+        Compare foods
+      </a>
+    </div>
+  </div>
+
+  <!-- Asymmetric Optical Scanner Split (7 / 5) -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- Left 7 cols: Optical Camera Stage & OCR Telemetry -->
+    <section class="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
+      <!-- Top Instrument Toolbar -->
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-900">
+        <div class="flex items-center gap-2.5">
+          <span id="scanner-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+          <span id="scanner-status-text" class="text-xs font-bold text-slate-800 dark:text-slate-100">Camera standby</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="scanner-engine-mode" class="sr-only">Detection mode</label>
+          <select
+            id="scanner-engine-mode"
+            class="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-100"
+            title="Scanner detection engine"
+          >
+            <option value="auto" selected>Auto: OCR + Camera Barcode</option>
+            <option value="ocr">OCR Only (Tesseract)</option>
+          </select>
+
+          <select
+            id="scanner-camera-select"
+            aria-label="Select camera device"
+            class="hidden min-h-[38px] max-w-[180px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-100"
+          ></select>
+        </div>
+      </div>
+
+      <!-- Optical Viewfinder Chamber -->
+      <div class="relative bg-[#0B1220] aspect-[4/3] max-h-[54vh] w-full overflow-hidden flex items-center justify-center">
+        <video
+          id="scanner-video"
+          autoplay
+          playsinline
+          muted
+          class="hidden w-full h-full object-cover"
+        ></video>
+
+        <img
+          id="scanner-upload-preview"
+          alt="Uploaded barcode image preview"
+          class="hidden w-full h-full object-contain bg-[#0B1220]"
+        />
+
+        <!-- Standby Placeholder -->
+        <div id="scanner-standby" class="px-6 py-8 text-center max-w-sm space-y-3">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-800/90 border border-slate-700 flex items-center justify-center text-emerald-400">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 9v6m3-6v6m3-6v6m3-6v6"/>
+            </svg>
+          </div>
+          <h2 class="text-base sm:text-lg font-bold text-white">Ready to scan package barcode</h2>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Start your device camera to scan printed barcode digits in real time using OCR, or upload a photo of the barcode label.
+          </p>
+        </div>
+
+        <!-- Optical Reticle Overlay (Visible when live camera or photo OCR is active) -->
+        <div id="scanner-reticle" class="hidden pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-4">
+          <!-- Top-Left Live Optical HUD Badge -->
+          <div id="scanner-live-hud" class="absolute top-3 left-3 inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-950/80 border border-slate-700/80 text-[11px] font-mono font-semibold text-emerald-300 backdrop-blur-xs">
+            <span id="scanner-live-hud-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            <span id="scanner-live-hud-text">OCR scanning</span>
+          </div>
+
+          <div id="scanner-reticle-box" class="scanner-reticle-box relative w-[82%] max-w-md h-[36%] min-h-[108px] rounded-lg border border-emerald-400/70 bg-emerald-500/[0.04] shadow-[0_0_0_9999px_rgba(9,13,22,0.48)] overflow-hidden">
+            <!-- Calibrated Optical Grid -->
+            <div class="scanner-optical-grid absolute inset-0 opacity-60"></div>
+            <!-- Corner Brackets -->
+            <span class="scanner-corner absolute top-0 left-0 w-5 h-5 border-t-[3px] border-l-[3px] border-emerald-400 rounded-tl-md"></span>
+            <span class="scanner-corner absolute top-0 right-0 w-5 h-5 border-t-[3px] border-r-[3px] border-emerald-400 rounded-tr-md"></span>
+            <span class="scanner-corner absolute bottom-0 left-0 w-5 h-5 border-b-[3px] border-l-[3px] border-emerald-400 rounded-bl-md"></span>
+            <span class="scanner-corner absolute bottom-0 right-0 w-5 h-5 border-b-[3px] border-r-[3px] border-emerald-400 rounded-br-md"></span>
+            <!-- Sweeping Laser Beam -->
+            <div id="scanner-laser" class="scanner-laser-beam"></div>
+          </div>
+          <p id="scanner-reticle-hint" class="mt-3 px-3 py-1 rounded-full bg-slate-950/80 border border-slate-700 text-[11px] font-medium text-slate-200">
+            Align barcode bars and digits inside the frame
+          </p>
+        </div>
+      </div>
+
+      <!-- Primary Camera & Upload Action Bar (44px accessible targets) -->
+      <div class="p-4 sm:p-5 border-t border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button
+            id="scanner-start-btn"
+            type="button"
+            class="min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-bold transition-colors shadow-sm"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span>Start camera</span>
+          </button>
+
+          <button
+            id="scanner-capture-btn"
+            type="button"
+            disabled
+            class="hidden min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-200 disabled:opacity-50 text-xs font-bold transition-colors"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <span>Capture OCR frame</span>
+          </button>
+
+          <button
+            id="scanner-torch-btn"
+            type="button"
+            class="hidden min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+            <span>Torch</span>
+          </button>
+
+          <button
+            id="scanner-stop-btn"
+            type="button"
+            class="hidden min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-xs font-bold text-rose-800 dark:text-rose-200 hover:bg-rose-100 transition-colors"
+          >
+            <span>Stop camera</span>
+          </button>
+
+          <label
+            for="scanner-file-input"
+            class="min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer transition-colors"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            <span>Upload barcode photo</span>
+          </label>
+          <input
+            id="scanner-file-input"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            class="sr-only"
+          />
+        </div>
+
+        <!-- Inline Camera Permission / Error Guidance -->
+        <div
+          id="scanner-camera-alert"
+          class="hidden p-3.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 leading-relaxed"
+        ></div>
+
+        <!-- Live OCR Telemetry Strip -->
+        <div class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-slate-800 dark:text-slate-200">OCR Extraction Telemetry</span>
+            <div class="flex items-center gap-2 font-mono text-[11px] tabular-nums">
+              <span id="ocr-engine-badge" class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold">
+                Idle
+              </span>
+              <span id="ocr-confidence-badge" class="text-slate-500 dark:text-slate-400">
+                Confidence: --
+              </span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div class="p-2.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">Raw OCR reading</div>
+              <div id="ocr-raw-output" class="font-mono text-xs font-semibold text-slate-900 dark:text-slate-100 mt-0.5 truncate">
+                Waiting for frame or photo
+              </div>
+            </div>
+            <div class="p-2.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">Detected barcode</div>
+              <div id="ocr-parsed-output" class="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400 mt-0.5 truncate">
+                --
+              </div>
+            </div>
+          </div>
+
+          <!-- Candidate Chips (shown when OCR finds multiple candidate digit groups) -->
+          <div id="ocr-candidates-wrap" class="hidden pt-1 space-y-1.5">
+            <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+              Tap a detected number to check catalog:
+            </div>
+            <div id="ocr-candidates-list" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hidden processing canvases for ROI grayscale & contrast preprocessing -->
+      <canvas id="scanner-roi-canvas" class="hidden"></canvas>
+      <canvas id="scanner-full-canvas" class="hidden"></canvas>
+    </section>
+
+    <!-- Right 5 cols: Lookup Input, Match Dossier Card & Sample Barcodes -->
+    <aside class="lg:col-span-5 space-y-5">
+
+      <!-- Direct Barcode Input & Auto-Redirect Toggle -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-4">
+        <div class="space-y-1">
+          <h2 class="text-base font-extrabold text-slate-950 dark:text-white">Barcode lookup</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Verify OCR digits or type an EAN-13 / UPC-A code directly.
+          </p>
+        </div>
+
+        <form id="scanner-manual-form" action="/catalog/scan/lookup" method="GET" class="space-y-3">
+          <div>
+            <label for="scanner-barcode-input" class="sr-only">Barcode digits</label>
+            <div class="flex gap-2">
+              <input
+                id="scanner-barcode-input"
+                name="barcode"
+                type="text"
+                inputmode="numeric"
+                value="{{initialBarcode}}"
+                placeholder="e.g. 7394376311482"
+                autocomplete="off"
+                class="min-h-[44px] flex-1 px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              />
+              <button
+                type="submit"
+                class="min-h-[44px] px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-bold whitespace-nowrap transition-colors"
+              >
+                Check code
+              </button>
+            </div>
+          </div>
+
+          <label class="flex items-center gap-2.5 cursor-pointer select-none min-h-[36px]">
+            <input
+              id="scanner-auto-redirect"
+              type="checkbox"
+              class="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-emerald-700 focus:ring-emerald-600"
+            />
+            <span class="text-xs font-medium text-slate-700 dark:text-slate-300">
+              Automatically open food catalog dossier on match
+            </span>
+          </label>
+        </form>
+      </div>
+
+      <!-- Live Catalog Match Result Panel -->
+      <div
+        id="scanner-result-panel"
+        aria-live="polite"
+        class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm"
+      >
+        <div id="scanner-result-empty" class="text-center py-6 space-y-2">
+          <div class="w-10 h-10 mx-auto rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 font-mono text-xs font-bold">
+            EAN
+          </div>
+          <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">No barcode scanned yet</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto leading-relaxed">
+            Once OCR reads a barcode, the matching TrueLabel food record and safety score appear here with a direct link to the catalog dossier.
+          </p>
+        </div>
+
+        <div id="scanner-result-loading" class="hidden py-6 text-center space-y-2">
+          <div class="w-6 h-6 mx-auto border-2 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
+          <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            Checking TrueLabel food catalog...
+          </p>
+        </div>
+
+        <div id="scanner-result-content" class="hidden space-y-4"></div>
+      </div>
+
+      <!-- Quick Sample Catalog Barcodes -->
+      {{#if sampleProducts.length}}
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-extrabold text-slate-950 dark:text-white">Try catalog barcodes</h2>
+            <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Live records</span>
+          </div>
+          <div class="space-y-2">
+            {{#each sampleProducts}}
+              <button
+                type="button"
+                data-sample-barcode="{{this.barcode}}"
+                class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/60 hover:border-emerald-600 dark:hover:border-emerald-500 text-left flex items-center justify-between gap-3 transition-colors"
+              >
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">{{this.brand}} {{this.name}}</div>
+                  <div class="font-mono text-[11px] text-slate-500 dark:text-slate-400">{{this.barcode}}</div>
+                </div>
+                <span class="shrink-0 px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  {{this.qualityScore}}/100
+                </span>
+              </button>
+            {{/each}}
+          </div>
+        </div>
+      {{/if}}
+
+      <!-- Session Scan History -->
+      <div id="scanner-recent-wrap" class="hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-extrabold text-slate-950 dark:text-white">Recent scans this session</h2>
+          <button id="scanner-clear-recent" type="button" class="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">
+            Clear
+          </button>
+        </div>
+        <div id="scanner-recent-list" class="space-y-2"></div>
+      </div>
+
+    </aside>
+  </div>
+</div>
+
+<script src="/js/truelabel-barcode-scanner.js{{#if assetVersion}}?v={{assetVersion}}{{/if}}" defer></script>

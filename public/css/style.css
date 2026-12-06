@@ -1166,4 +1166,111 @@ html.dark .overflow-x-auto::-webkit-scrollbar-thumb {
   }
 }
 
+/* ==========================================================================
+   Optical Barcode OCR Camera Reticle Animations
+   ========================================================================== */
+
+@keyframes scannerLaserSweep {
+  0% {
+    top: 10%;
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    top: 90%;
+    opacity: 0.85;
+  }
+}
+
+@keyframes scannerCornerBreath {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.88;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes scannerOcrPulse {
+  0% {
+    box-shadow: 0 0 0 9999px rgba(9, 13, 22, 0.48), inset 0 0 0 0 rgba(52, 211, 153, 0.55);
+  }
+  45% {
+    box-shadow: 0 0 0 9999px rgba(9, 13, 22, 0.48), inset 0 0 26px 2px rgba(52, 211, 153, 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 9999px rgba(9, 13, 22, 0.48), inset 0 0 0 0 rgba(52, 211, 153, 0);
+  }
+}
+
+.scanner-reticle-box {
+  transition: border-color 180ms ease, transform 180ms ease, background-color 180ms ease;
+}
+
+.scanner-optical-grid {
+  background-image:
+    linear-gradient(to right, rgba(52, 211, 153, 0.1) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(52, 211, 153, 0.1) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.scanner-laser-beam {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  background: linear-gradient(90deg, transparent 0%, rgba(52, 211, 153, 0.95) 18%, #6ee7b7 50%, rgba(52, 211, 153, 0.95) 82%, transparent 100%);
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.9), 0 0 24px rgba(16, 185, 129, 0.45);
+}
+
+.scanner-laser-beam::after {
+  content: '';
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: -14px;
+  height: 28px;
+  background: radial-gradient(ellipse at center, rgba(52, 211, 153, 0.22) 0%, transparent 72%);
+  pointer-events: none;
+}
+
+.scanner-reticle-box.is-scanning .scanner-laser-beam {
+  animation: scannerLaserSweep 1.9s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+}
+
+.scanner-reticle-box.is-scanning .scanner-corner {
+  animation: scannerCornerBreath 1.9s ease-in-out infinite;
+}
+
+.scanner-reticle-box.is-ocr-pulse {
+  animation: scannerOcrPulse 420ms ease-out;
+}
+
+.scanner-reticle-box.is-locked {
+  border-color: #34d399;
+  background-color: rgba(16, 185, 129, 0.14);
+  transform: scale(0.985);
+}
+
+.scanner-reticle-box.is-locked .scanner-laser-beam {
+  animation: none;
+  top: 50%;
+  background: #34d399;
+  box-shadow: 0 0 18px rgba(52, 211, 153, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scanner-reticle-box.is-scanning .scanner-laser-beam,
+  .scanner-reticle-box.is-scanning .scanner-corner,
+  .scanner-reticle-box.is-ocr-pulse {
+    animation: none;
+  }
+}
+
 

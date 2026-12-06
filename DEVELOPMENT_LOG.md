@@ -1636,3 +1636,21 @@
 - Created `DietModule`, entities (`DietTemplate`, `DietPlan`, `DietPlanItem`), DTOs, zero-DB `DietGeneratorEngine`, `DietPlanService`, `DietPlanController` (`/diet/plans`), and mobile-responsive views (`index.hbs`, `detail.hbs`, `swap.hbs`).
 - Enforces Mifflin-St Jeor calculation, `<18`/safe floor blocking advisories, conflict-free 28-slot (7×4) schedules from active catalog foods, swaps within `±15%` daily tolerance, owner-only privacy, and standalone meal adherence with an extensible N1 `IntakeLog` hook (`reconcileAdherenceWithIntakeLogs`).
 - Registered entities/module in `AppModule` & `database.config.ts`, seeded 3 templates via `SEED_DIET_TEMPLATES` & `SeedService`, added `/diet` private cache exclusions in `CacheHeadersInterceptor` & `public/sw.js`, navigation shortcuts, and `database/migrations/20261206_n4_overall_diet_plans.sql`.
+
+---
+
+### Entry 077 | 2026-12-07 00:27:00 +06:00 | Public Camera OCR Barcode Scanner (`food-catalog` Area)
+
+**What**: Built a public, unauthenticated barcode scanning page (`GET /catalog/scan`) allowing anyone (guests and all roles) to scan packaged food barcodes via live device camera using OCR (Tesseract.js) or photo upload and jump directly to the corresponding TrueLabel food catalog dossier:
+1. **Pure OCR Parsing & GS1 Engine (`src/areas/food-catalog/services/barcode-ocr-parser.ts`)**:
+   - Implemented `BarcodeOcrParser` (zero DB dependencies) with `normalizeBarcode()`, `isValidGs1CheckDigit()` (EAN-8, UPC-A, EAN-13, GTIN-14 modulo-10 validation), `extractBarcodeCandidates()` (extracts & ranks spaced/noisy OCR digit runs), and `buildEquivalentBarcodes()` (12-digit UPC-A / 13-digit EAN-13 leading-zero variants).
+2. **Service & Controller Endpoints (`CatalogService`, `FoodCatalogController`)**:
+   - Added `findByBarcodeWithFallback()` and projected `getSampleScanBarcodes()` in `src/areas/food-catalog/services/catalog.service.ts`.
+   - Exposed public routes `GET /catalog/scan`, `GET /catalog/scan/lookup`, and `GET /catalog/api/barcode/:barcode` (returning product match, quality score, ban status, consumer allergen conflict evaluation when logged in, and direct catalog/dossier URLs).
+3. **Optical Camera OCR UI & Client Engine (`scan.hbs`, `public/js/truelabel-barcode-scanner.js`)**:
+   - Built mobile-first dark/light responsive viewfinder stage (`src/areas/food-catalog/views/scan.hbs`) with reticle overlay, multi-camera selector, torch control, photo upload OCR fallback, live OCR extraction telemetry, candidate chips, sample barcodes, and auto-open toggle.
+   - Wired discovery links across `navbar.hbs`, `food-catalog/views/index.hbs`, `food-catalog/views/not-found.hbs`, `home/views/index.hbs`, and updated `public/sw.js` (`truelabel-shell-v3`).
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit` & `npm run build` (`build:css` + `nest build`) passed.
+  - `npm test`: **50/50 test suites passed, 423/423 unit tests passed**.
+  - `DB_TYPE=sqljs npm run test:e2e -- test/catalog.e2e-spec.ts`: **16/16 E2E tests passed**.
