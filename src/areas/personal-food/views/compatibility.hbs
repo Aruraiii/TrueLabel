@@ -1,0 +1,217 @@
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+  <!-- Header -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div class="space-y-1.5">
+      <div class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+        <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+        <span>Feature F18 · Nutrition &amp; Dietary Compatibility Audit</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white tracking-tight">
+        Nutrition &amp; dietary compatibility checker
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
+        Compare any packaged food per serving or per 100 g/ml against your declared targets, audit unclassified ingredients, and cross-check label claims against recorded ingredients.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <a
+        href="/personal/profile"
+        class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+      >
+        Edit nutrition targets
+      </a>
+      <a
+        href="/personal/recommendations{{#if selectedProductId}}?productId={{selectedProductId}}{{/if}}"
+        class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
+      >
+        Find better-fit foods
+      </a>
+    </div>
+  </div>
+
+  <!-- Product & Basis Selection Form -->
+  <form method="GET" action="/personal/compatibility" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+    <div class="md:col-span-6">
+      <label for="compat-product" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+        Select packaged food dossier
+      </label>
+      <select
+        id="compat-product"
+        name="productId"
+        class="min-h-[44px] w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium"
+      >
+        {{#each pickerProducts}}
+          <option value="{{this.id}}" {{#if (eq this.id ../selectedProductId)}}selected{{/if}}>
+            {{this.name}} ({{this.brand}}) — {{this.category}} [{{this.qualityScore}}/100]
+          </option>
+        {{/each}}
+      </select>
+    </div>
+
+    <div class="md:col-span-3">
+      <label for="compat-basis" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+        Comparison basis
+      </label>
+      <select
+        id="compat-basis"
+        name="basis"
+        class="min-h-[44px] w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium"
+      >
+        <option value="per_serving" {{#unless isPer100g}}selected{{/unless}}>Per serving (product default)</option>
+        <option value="per_100g" {{#if isPer100g}}selected{{/if}}>Per 100 g / 100 ml</option>
+      </select>
+    </div>
+
+    <div class="md:col-span-3">
+      <button
+        type="submit"
+        class="min-h-[44px] w-full px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors"
+      >
+        Run compatibility check
+      </button>
+    </div>
+  </form>
+
+  {{#if report}}
+    <!-- Verdict Summary Strip -->
+    <div class="rounded-xl border p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 {{#if (eq report.overallVerdict 'compatible')}}bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800{{else}}{{#if (eq report.overallVerdict 'incompatible')}}bg-rose-50/70 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800{{else}}bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-800{{/if}}{{/if}}">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded text-xs font-bold {{#if (eq report.overallVerdict 'compatible')}}bg-emerald-700 text-white{{else}}{{#if (eq report.overallVerdict 'incompatible')}}bg-rose-700 text-white{{else}}bg-amber-700 text-white{{/if}}{{/if}}">
+            {{report.verdictLabel}}
+          </span>
+          <span class="text-xs font-mono text-slate-600 dark:text-slate-300">
+            Basis: {{report.basisLabel}} &bull; Label serving: {{report.servingLabel}}
+          </span>
+        </div>
+        <h2 class="text-lg font-extrabold text-slate-950 dark:text-white">{{product.name}} <span class="text-sm font-normal text-slate-600 dark:text-slate-300">by {{product.brand}}</span></h2>
+        <p class="text-xs text-slate-700 dark:text-slate-200">{{report.verdictSummary}}</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <a
+          href="/personal/compatibility?productId={{product.id}}&basis=per_serving"
+          class="min-h-[44px] inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold border transition-colors {{#unless isPer100g}}bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900{{else}}bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700{{/unless}}"
+        >
+          Per serving
+        </a>
+        <a
+          href="/personal/compatibility?productId={{product.id}}&basis=per_100g"
+          class="min-h-[44px] inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold border transition-colors {{#if isPer100g}}bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900{{else}}bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700{{/if}}"
+        >
+          Per 100{{report.servingUnit}}
+        </a>
+        <a
+          href="/catalog/product/{{product.id}}"
+          class="min-h-[44px] inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+        >
+          Open product dossier
+        </a>
+      </div>
+    </div>
+
+    <!-- Nutrient Threshold Comparison Table -->
+    <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-bold text-slate-950 dark:text-white">Dual-basis nutrition evaluation ({{report.basisLabel}})</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Missing nutrient metrics remain explicitly marked Unknown and are never substituted with zero.</p>
+        </div>
+        <span class="text-xs font-mono text-slate-500 dark:text-slate-400">
+          {{report.unknownNutrientsCount}} unknown &bull; {{report.exceededCount}} exceeded &bull; {{report.belowMinCount}} below min
+        </span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-50 dark:bg-slate-800/70 text-[11px] font-bold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+            <tr>
+              <th class="px-4 py-3">Nutrient</th>
+              <th class="px-4 py-3">Per serving ({{report.servingLabel}})</th>
+              <th class="px-4 py-3">Per 100{{report.servingUnit}}</th>
+              <th class="px-4 py-3">Evaluated threshold</th>
+              <th class="px-4 py-3">Status &amp; citation</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            {{#each report.nutrientRows}}
+              <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                <td class="px-4 py-3 font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">{{this.label}}</td>
+                <td class="px-4 py-3 font-mono whitespace-nowrap {{#unless ../isPer100g}}font-bold text-slate-950 dark:text-white{{else}}text-slate-600 dark:text-slate-400{{/unless}}">{{this.perServingDisplay}}</td>
+                <td class="px-4 py-3 font-mono whitespace-nowrap {{#if ../isPer100g}}font-bold text-slate-950 dark:text-white{{else}}text-slate-600 dark:text-slate-400{{/if}}">{{this.per100gDisplay}}</td>
+                <td class="px-4 py-3 font-mono text-slate-600 dark:text-slate-300">{{this.targetLabel}}</td>
+                <td class="px-4 py-3 space-y-1">
+                  <span class="inline-flex px-2 py-0.5 rounded text-[11px] font-semibold {{#if (eq this.status 'pass')}}bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800{{else}}{{#if (or (eq this.status 'exceeded') (eq this.status 'below_min'))}}bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800{{else}}{{#if (eq this.status 'unknown')}}bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800{{else}}bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300{{/if}}{{/if}}{{/if}}">
+                    {{#if (eq this.status 'pass')}}Within target{{else}}{{#if (eq this.status 'exceeded')}}Exceeded{{else}}{{#if (eq this.status 'below_min')}}Below minimum{{else}}{{#if (eq this.status 'unknown')}}Unknown (Not safe){{else}}Recorded{{/if}}{{/if}}{{/if}}{{/if}}
+                  </span>
+                  <div class="text-[11px] text-slate-600 dark:text-slate-300">{{this.citation}}</div>
+                </td>
+              </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Dietary Tag Consistency & Unknown Ingredient Audit Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Declared Dietary Tag Cross-Check -->
+      <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+        <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
+          <h3 class="text-sm font-bold text-slate-950 dark:text-white">Declared dietary tag cross-check</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Verifies manufacturer label tags against listed ingredients and carbohydrate thresholds.</p>
+        </div>
+        {{#if report.tagAudits.length}}
+          <div class="space-y-2.5">
+            {{#each report.tagAudits}}
+              <div class="p-3 rounded-lg border text-xs {{#if this.consistent}}bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800{{else}}bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800{{/if}}">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-slate-900 dark:text-white">Claim: {{this.tag}}</span>
+                  <span class="px-2 py-0.5 rounded text-[11px] font-semibold {{#if this.consistent}}bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300{{else}}bg-rose-600 text-white{{/if}}">
+                    {{#if this.consistent}}Consistent{{else}}Inconsistent claim{{/if}}
+                  </span>
+                </div>
+                <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-1">{{this.citation}}</p>
+              </div>
+            {{/each}}
+          </div>
+        {{else}}
+          <p class="text-xs text-slate-500 dark:text-slate-400">No dietary lifestyle claims are declared on this product's label.</p>
+        {{/if}}
+      </section>
+
+      <!-- Ingredient Verification Audit -->
+      <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+        <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
+          <h3 class="text-sm font-bold text-slate-950 dark:text-white">Ingredient rule &amp; unknown ingredient screening</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Unrecognized or ambiguous ingredients are flagged explicitly and never treated as verified safe.</p>
+        </div>
+        {{#if report.ingredientFlags.length}}
+          <div class="space-y-2.5">
+            {{#each report.ingredientFlags}}
+              <div class="p-3 rounded-lg border text-xs {{#if (eq this.severity 'critical')}}bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800{{else}}bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800{{/if}}">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-slate-900 dark:text-white">{{this.ingredientName}}</span>
+                  <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
+                    {{#if (eq this.status 'unknown_not_safe')}}Unknown (Not Safe){{else}}{{#if (eq this.status 'allergen')}}Allergen{{else}}Additive / Caution{{/if}}{{/if}}
+                  </span>
+                </div>
+                <p class="text-[11px] text-slate-700 dark:text-slate-300 mt-1">{{this.explanation}}</p>
+              </div>
+            {{/each}}
+          </div>
+        {{else}}
+          <div class="p-3.5 rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200">
+            All declared ingredients matched the administrative rule base with no unknown or flagged items.
+          </div>
+        {{/if}}
+      </section>
+    </div>
+
+    <!-- Regulatory & Medical Disclaimer -->
+    <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+      Compatibility checks reflect declared label values and your current health preferences and update immediately if either changes. They do not guarantee trace-allergen absence or replace medical advice.
+    </div>
+  {{/if}}
+</div>

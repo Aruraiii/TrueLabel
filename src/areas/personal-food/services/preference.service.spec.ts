@@ -125,6 +125,8 @@ describe('PreferenceService (Orchestrator Unit Tests)', () => {
         maxSugarPerServing: null,
         maxSodiumPerServing: null,
         minProteinPerServing: null,
+        maxSaturatedFatPerServing: null,
+        minFiberPerServing: null,
       };
       repo.create.mockReturnValue(defaultNewProfile as any);
       repo.save.mockResolvedValue({ id: 2, ...defaultNewProfile } as any);

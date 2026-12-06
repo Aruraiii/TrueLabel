@@ -2,11 +2,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PreferenceController } from './preference.controller';
 import { PreferenceService } from '../services/preference.service';
+import { RecommendationService } from '../services/recommendation.service';
 import { UpdatePreferenceProfileDto } from '../models/dto/update-preference-profile.dto';
 
 describe('PreferenceController (Unit Tests)', () => {
   let controller: PreferenceController;
   let service: jest.Mocked<PreferenceService>;
+  let recommendationService: any;
 
   const mockProfile = {
     id: 1,
@@ -33,11 +35,45 @@ describe('PreferenceController (Unit Tests)', () => {
       updateProfile: jest.fn(),
       findByUserId: jest.fn(),
       evaluateProductConflict: jest.fn(),
+      listCatalogProductsForCompatibility: jest.fn().mockResolvedValue([
+        { id: 10, name: 'Cola', brand: 'Co', category: 'Beverages', qualityScore: 40 },
+      ]),
+      loadProductForCompatibility: jest.fn().mockResolvedValue({
+        id: 10,
+        name: 'Cola',
+        brand: 'Co',
+        category: 'Beverages',
+      }),
+      checkProductCompatibility: jest.fn().mockReturnValue({
+        overallVerdict: 'compatible',
+        verdictLabel: 'Compatible with Targets',
+        nutrientRows: [],
+      }),
       calculateMetabolicPlan: jest.fn().mockReturnValue({
         isCalculated: false,
         bmr: null,
         tdee: null,
         missingMetrics: ['age', 'gender', 'height', 'weight', 'activity level'],
+      }),
+    };
+
+    recommendationService = {
+      listCatalogProductsForSelection: jest.fn().mockResolvedValue([
+        { id: 10, name: 'Cola', brand: 'Co', category: 'Beverages', qualityScore: 40 },
+      ]),
+      loadHydratedProductById: jest.fn().mockResolvedValue({
+        id: 10,
+        name: 'Cola',
+        brand: 'Co',
+        category: 'Beverages',
+      }),
+      getRecommendations: jest.fn().mockResolvedValue({
+        targetProduct: { id: 10, name: 'Cola', category: 'Beverages' },
+        sameCategoryOnly: 'Beverages',
+        items: [],
+        total: 0,
+        page: 1,
+        totalPages: 1,
       }),
     };
 
@@ -47,6 +83,10 @@ describe('PreferenceController (Unit Tests)', () => {
         {
           provide: PreferenceService,
           useValue: mockService,
+        },
+        {
+          provide: RecommendationService,
+          useValue: recommendationService,
         },
       ],
     }).compile();
@@ -179,6 +219,36 @@ describe('PreferenceController (Unit Tests)', () => {
           error: 'Database write error',
         }),
       );
+    });
+  });
+
+  describe('Feature F18: getCompatibilityChecker', () => {
+    it('evaluates compatibility on requested per_100g basis', async () => {
+      service.findOrCreate.mockResolvedValue(mockProfile as any);
+      const req: any = { session: { user: { id: 5, role: 'consumer' } } };
+
+      const vm = await controller.getCompatibilityChecker(req, '10', 'per_100g');
+
+      expect(vm.activeNav).toBe('compatibility');
+      expect(vm.isPer100g).toBe(true);
+      expect(service.checkProductCompatibility).toHaveBeenCalledWith(
+        mockProfile,
+        expect.objectContaining({ id: 10 }),
+        'per_100g',
+      );
+    });
+
+    it('getRecommendations queries RecommendationService and enforces same-category pagination', async () => {
+      service.findOrCreate.mockResolvedValue(mockProfile as any);
+      const req: any = { session: { user: { id: 5, role: 'consumer' } } };
+
+      const vm = await controller.getRecommendations(req, '10', undefined, '1');
+
+      expect(vm.activeNav).toBe('recommendations');
+      expect(recommendationService.getRecommendations).toHaveBeenCalledWith(
+        expect.objectContaining({ productId: 10, page: 1, limit: 6 }),
+      );
+      expect(vm.result?.sameCategoryOnly).toBe('Beverages');
     });
   });
 });

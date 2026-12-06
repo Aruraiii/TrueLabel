@@ -191,6 +191,36 @@
             class="mt-1 block w-full px-3 py-2 text-xs border border-slate-300 rounded font-mono"
           />
         </div>
+
+        <div>
+          <label for="maxSaturatedFatPerServing" class="block text-xs font-bold text-slate-700">Max Saturated Fat / Serving (g)</label>
+          <input
+            type="number"
+            step="0.5"
+            id="maxSaturatedFatPerServing"
+            name="maxSaturatedFatPerServing"
+            value="{{profile.maxSaturatedFatPerServing}}"
+            placeholder="e.g. 4"
+            min="0"
+            max="100"
+            class="mt-1 block w-full px-3 py-2 text-xs border border-slate-300 rounded font-mono"
+          />
+        </div>
+
+        <div>
+          <label for="minFiberPerServing" class="block text-xs font-bold text-slate-700">Min Dietary Fiber / Serving (g)</label>
+          <input
+            type="number"
+            step="0.5"
+            id="minFiberPerServing"
+            name="minFiberPerServing"
+            value="{{profile.minFiberPerServing}}"
+            placeholder="e.g. 3"
+            min="0"
+            max="100"
+            class="mt-1 block w-full px-3 py-2 text-xs border border-slate-300 rounded font-mono"
+          />
+        </div>
       </div>
     </div>
 

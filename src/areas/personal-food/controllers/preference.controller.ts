@@ -11,6 +11,7 @@ import {
   UsePipes,
   ValidationPipe,
   Query,
+  Optional,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import {
@@ -18,12 +19,19 @@ import {
   STANDARD_ALLERGENS,
   STANDARD_DIETS,
 } from '../services/preference.service';
+import { CompatibilityBasis } from '../services/compatibility-checker.service';
+import { RecommendationService } from '../services/recommendation.service';
 import { UpdatePreferenceProfileDto } from '../models/dto/update-preference-profile.dto';
 import { AuthenticatedGuard } from '../../../common/guards/authenticated.guard';
+import { RolesGuard } from '../../../common/guards/roles.guard';
+import { Roles } from '../../../common/decorators/roles.decorator';
 
 @Controller('personal')
 export class PreferenceController {
-  constructor(private readonly preferenceService: PreferenceService) {}
+  constructor(
+    private readonly preferenceService: PreferenceService,
+    @Optional() private readonly recommendationService?: RecommendationService,
+  ) {}
 
   /**
    * Render User Dietary & Allergen Profile Form
@@ -111,6 +119,106 @@ export class PreferenceController {
         user: req.session.user,
       });
     }
+  }
+
+  /**
+   * Feature F18: Nutrition & Dietary Compatibility Checker
+   */
+  @Get('compatibility')
+  @UseGuards(AuthenticatedGuard, RolesGuard)
+  @Roles('consumer', 'admin')
+  @Render('areas/personal-food/views/compatibility')
+  async getCompatibilityChecker(
+    @Req() req: Request,
+    @Query('productId') productId?: string,
+    @Query('basis') basis?: string,
+  ) {
+    const user = req.session.user;
+    const cleanBasis: CompatibilityBasis = basis === 'per_100g' ? 'per_100g' : 'per_serving';
+    const [profile, pickerProducts] = await Promise.all([
+      this.preferenceService.findOrCreate(user.id),
+      this.preferenceService.listCatalogProductsForCompatibility(),
+    ]);
+
+    const parsedId = productId ? Number(productId) : pickerProducts[0]?.id;
+    const product = parsedId
+      ? await this.preferenceService.loadProductForCompatibility(parsedId)
+      : null;
+
+    const report = product
+      ? this.preferenceService.checkProductCompatibility(profile, product, cleanBasis)
+      : null;
+
+    return {
+      title: 'Nutrition & Dietary Compatibility Checker — TrueLabel',
+      activeNav: 'compatibility',
+      user,
+      profile,
+      pickerProducts,
+      selectedProductId: product?.id || null,
+      product,
+      basis: cleanBasis,
+      isPer100g: cleanBasis === 'per_100g',
+      report,
+    };
+  }
+
+  /**
+   * Feature F17: Better-Fit Food Recommendations (Strictly Same-Category)
+   */
+  @Get('recommendations')
+  @UseGuards(AuthenticatedGuard, RolesGuard)
+  @Roles('consumer', 'admin')
+  @Render('areas/personal-food/views/recommendations')
+  async getRecommendations(
+    @Req() req: Request,
+    @Query('productId') productId?: string,
+    @Query('q') q?: string,
+    @Query('page') page?: string,
+  ) {
+    const user = req.session.user;
+    const [profile, pickerProducts] = await Promise.all([
+      this.preferenceService.findOrCreate(user.id),
+      this.recommendationService
+        ? this.recommendationService.listCatalogProductsForSelection()
+        : this.preferenceService.listCatalogProductsForCompatibility(),
+    ]);
+
+    const parsedProductId = productId
+      ? Number(productId)
+      : !q && pickerProducts.length > 0
+        ? pickerProducts[0].id
+        : undefined;
+
+    const result = this.recommendationService
+      ? await this.recommendationService
+          .getRecommendations({
+            productId: parsedProductId,
+            q,
+            profile,
+            page: Number(page) || 1,
+            limit: 6,
+          })
+          .catch(() => null)
+      : null;
+
+    return {
+      title: 'Better-Fit Food Recommendations — TrueLabel',
+      activeNav: 'recommendations',
+      user,
+      profile,
+      pickerProducts,
+      selectedProductId: result?.targetProduct?.id || parsedProductId || null,
+      searchQuery: q || '',
+      result,
+      basePath: '/personal/recommendations',
+      queryParams: new URLSearchParams({
+        ...(result?.targetProduct?.id
+          ? { productId: String(result.targetProduct.id) }
+          : {}),
+        ...(q ? { q } : {}),
+      }).toString(),
+    };
   }
 }
 

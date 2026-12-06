@@ -21,6 +21,11 @@ import { CatalogService } from '../services/catalog.service';
 import { IngredientAnalyzerService } from '../services/ingredient-analyzer.service';
 import { FoodScoreBreakdown, FoodScoreService, ScoreHistoryViewItem } from '../services/food-score.service';
 import { PreferenceService } from '../../personal-food/services/preference.service';
+import {
+  CompatibilityBasis,
+  CompatibilityCheckerService,
+} from '../../personal-food/services/compatibility-checker.service';
+import { RecommendationService } from '../../personal-food/services/recommendation.service';
 import { WatchlistService } from '../../personal-food/services/watchlist.service';
 import { ScanHistoryService } from '../../personal-food/services/scan-history.service';
 import { ScanResultStatus } from '../../personal-food/models/food-scan-history.entity';
@@ -46,6 +51,8 @@ export class FoodCatalogController {
     @Optional() private readonly foodScoreService?: FoodScoreService,
     @Optional() private readonly watchlistService?: WatchlistService,
     @Optional() private readonly scanHistoryService?: ScanHistoryService,
+    @Optional() private readonly compatibilityChecker?: CompatibilityCheckerService,
+    @Optional() private readonly recommendationService?: RecommendationService,
   ) {}
 
   private get analyzer(): IngredientAnalyzerService {
@@ -365,10 +372,12 @@ export class FoodCatalogController {
     @Req() req: Request,
     @Query('success') success?: string,
     @Query('error') error?: string,
+    @Query('basis') basis?: string,
   ) {
     const product = await this.catalogService.findById(id);
     const isConsumer = req.session?.user?.role === 'consumer';
     const userId = req.session?.user?.id;
+    const cleanBasis: CompatibilityBasis = basis === 'per_100g' ? 'per_100g' : 'per_serving';
 
     // Parallelize independent domain lookups for sub-50ms dossier rendering
     const [
@@ -464,6 +473,23 @@ export class FoodCatalogController {
       }
     }
 
+    // Feature F18: Dual-Basis Nutrition & Dietary Compatibility Checker
+    const compatibilityReport = this.compatibilityChecker
+      ? this.compatibilityChecker.checkProductCompatibility(
+          userProfile,
+          product,
+          cleanBasis,
+        )
+      : typeof this.preferenceService.checkProductCompatibility === 'function'
+        ? this.preferenceService.checkProductCompatibility(userProfile, product, cleanBasis)
+        : null;
+
+    const betterFitAlternatives = this.recommendationService
+      ? await this.recommendationService
+          .getQuickAlternativesForProduct(product, userProfile, 3)
+          .catch(() => null)
+      : null;
+
     return {
       title: `${product.name} (${product.brand}) — TrueLabel`,
       activeNav: 'catalog',
@@ -475,6 +501,10 @@ export class FoodCatalogController {
       allergens,
       additives,
       conflictEvaluation,
+      compatibilityReport,
+      compatibilityBasis: cleanBasis,
+      isPer100gBasis: cleanBasis === 'per_100g',
+      betterFitAlternatives,
       userProfile,
       watchState,
       reviewSummary,

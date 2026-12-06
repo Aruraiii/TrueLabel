@@ -1,0 +1,208 @@
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+  <!-- Header -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div class="space-y-1.5">
+      <div class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+        <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+        <span>Feature F17 · Same-Category Profile-Matched Alternatives</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white tracking-tight">
+        Better-fit food recommendations
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
+        Find higher-scoring packaged foods strictly within the same category that pass your allergen, dietary, and nutrition rules, with concrete explanations for every ranking.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <a
+        href="/personal/compatibility{{#if selectedProductId}}?productId={{selectedProductId}}{{/if}}"
+        class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+      >
+        Compatibility checker
+      </a>
+      <a
+        href="/catalog"
+        class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
+      >
+        Browse catalog
+      </a>
+    </div>
+  </div>
+
+  <!-- Baseline Selection Form -->
+  <form method="GET" action="/personal/recommendations" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+    <div class="md:col-span-5">
+      <label for="rec-product" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+        Pick a food to upgrade
+      </label>
+      <select
+        id="rec-product"
+        name="productId"
+        class="min-h-[44px] w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium"
+      >
+        {{#each pickerProducts}}
+          <option value="{{this.id}}" {{#if (eq this.id ../selectedProductId)}}selected{{/if}}>
+            {{this.name}} ({{this.brand}}) — {{this.category}} [{{this.qualityScore}}/100]
+          </option>
+        {{/each}}
+      </select>
+    </div>
+
+    <div class="md:col-span-4">
+      <label for="rec-search" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+        Or search a baseline food by name / barcode
+      </label>
+      <input
+        id="rec-search"
+        type="text"
+        name="q"
+        value="{{searchQuery}}"
+        placeholder="e.g. Cola, Oat Milk, Cereal..."
+        class="min-h-[44px] w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+      />
+    </div>
+
+    <div class="md:col-span-3">
+      <button
+        type="submit"
+        class="min-h-[44px] w-full px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors"
+      >
+        Find better-fit foods
+      </button>
+    </div>
+  </form>
+
+  {{#if result}}
+    <!-- Baseline Food Summary -->
+    <div class="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="space-y-1">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          Same-category filter locked to <span class="text-slate-900 dark:text-white font-bold">{{result.sameCategoryOnly}}</span>
+        </div>
+        <h2 class="text-base font-extrabold text-slate-950 dark:text-white">
+          Replacing {{result.targetProduct.name}} ({{result.targetProduct.brand}}) · {{result.targetProduct.qualityScore}}/100
+        </h2>
+        <p class="text-xs text-slate-600 dark:text-slate-300">
+          {{#if (gt result.filteredOutConflictCount 0)}}
+            Filtered out <span class="font-bold text-rose-700 dark:text-rose-400">{{result.filteredOutConflictCount}}</span> conflicting item(s) matching your allergy, dietary, or label rules.
+          {{else}}
+            All returned options are verified conflict-free for your active profile and score higher than the baseline item.
+          {{/if}}
+        </p>
+      </div>
+      <a
+        href="/catalog/product/{{result.targetProduct.id}}"
+        class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 shrink-0"
+      >
+        View baseline dossier
+      </a>
+    </div>
+
+    {{#if result.items.length}}
+      <div class="space-y-4">
+        {{#each result.items}}
+          <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div class="space-y-2.5 flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded bg-emerald-700 text-white text-xs font-mono font-bold">
+                  {{this.scoreDeltaLabel}}
+                </span>
+                <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold">
+                  {{this.product.category}}
+                </span>
+                <span class="px-2 py-0.5 rounded text-xs font-semibold {{#if (eq this.compatibilityVerdict 'compatible')}}bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800{{else}}bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800{{/if}}">
+                  {{this.compatibilityLabel}}
+                </span>
+              </div>
+
+              <div>
+                <a href="/catalog/product/{{this.product.id}}" class="text-lg font-extrabold text-slate-950 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors">
+                  {{this.product.name}}
+                </a>
+                <div class="text-xs text-slate-500 dark:text-slate-400">
+                  {{this.product.brand}} &bull; Score: <span class="font-mono font-bold text-slate-900 dark:text-white">{{this.product.qualityScore}}/100</span> &bull; Barcode {{this.product.barcode}}
+                </div>
+              </div>
+
+              <!-- Ranking Explanation Bullets -->
+              <ul class="space-y-1 text-xs text-slate-700 dark:text-slate-300">
+                {{#each this.rankingReasons}}
+                  <li class="flex items-start gap-2">
+                    <span class="text-emerald-600 font-bold">+</span>
+                    <span>{{this}}</span>
+                  </li>
+                {{/each}}
+              </ul>
+
+              {{#if this.hasNutritionAdvisory}}
+                <div class="p-2.5 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 text-[11px] text-blue-900 dark:text-blue-200">
+                  <span class="font-bold">Nutrition advisory:</span>
+                  {{#each this.advisoryNotes}}{{this}}{{#unless @last}} · {{/unless}}{{/each}}
+                </div>
+              {{/if}}
+            </div>
+
+            <div class="flex flex-wrap lg:flex-col items-stretch sm:items-center lg:items-end gap-2 shrink-0">
+              <a
+                href="/catalog/product/{{this.product.id}}"
+                class="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
+              >
+                Inspect dossier
+              </a>
+              <a
+                href="/catalog/compare?ids={{../result.targetProduct.id}},{{this.product.id}}"
+                class="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              >
+                Compare side-by-side
+              </a>
+            </div>
+          </article>
+        {{/each}}
+      </div>
+
+      {{#if (gt result.totalPages 1)}}
+        <nav aria-label="Recommendations pagination" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div class="text-xs text-slate-500 dark:text-slate-400">
+            Page <strong class="text-slate-900 dark:text-white">{{result.page}}</strong> of <strong class="text-slate-900 dark:text-white">{{result.totalPages}}</strong> ({{result.total}} alternatives in {{result.sameCategoryOnly}})
+          </div>
+          <div class="flex items-center gap-2">
+            {{#if result.hasPrevPage}}
+              <a
+                href="/personal/recommendations?{{queryParams}}&page={{subtract result.page 1}}"
+                class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+              >
+                Previous
+              </a>
+            {{/if}}
+            <span class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-3 py-2 text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 rounded-lg text-slate-800 dark:text-slate-100">
+              {{result.page}} / {{result.totalPages}}
+            </span>
+            {{#if result.hasNextPage}}
+              <a
+                href="/personal/recommendations?{{queryParams}}&page={{add result.page 1}}"
+                class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+              >
+                Next
+              </a>
+            {{/if}}
+          </div>
+        </nav>
+      {{/if}}
+    {{else}}
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center space-y-2">
+        <div class="text-sm font-bold text-slate-900 dark:text-white">No higher-scoring conflict-free alternative found in {{result.sameCategoryOnly}}</div>
+        <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xl mx-auto">
+          Either {{result.targetProduct.name}} already holds the highest profile-safe score in its category, or other items in {{result.sameCategoryOnly}} conflicted with your declared allergen or dietary rules.
+        </p>
+      </div>
+    {{/if}}
+  {{else}}
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center space-y-2">
+      <div class="text-sm font-bold text-slate-900 dark:text-white">Select or search a packaged food above</div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        Recommendations always compare foods strictly within the same category and filter out profile conflicts automatically.
+      </p>
+    </div>
+  {{/if}}
+</div>

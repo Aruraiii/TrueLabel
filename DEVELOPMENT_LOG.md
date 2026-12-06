@@ -1613,9 +1613,26 @@
 
 ---
 
+### Entry 074 | 2026-12-06 23:38:00 +06:00 | Feature F18: Nutrition & Dietary Compatibility Checker
+
+**What**: Implemented Feature F18 (`personal-food` & `food-catalog` Areas):
+- Added `maxSaturatedFatPerServing` & `minFiberPerServing` to `PreferenceProfile`, `UpdatePreferenceProfileDto`, `ConflictEvaluatorService`, `PreferenceService`, and `profile.hbs`.
+- Built zero-DB `CompatibilityCheckerService` + unit tests verifying dual-basis (`per_serving` vs `per_100g`) nutrition comparisons, explicit `Unknown` marking on missing metrics, `unknown_not_safe` handling for unverified ingredients, and `auditDietaryTagConsistency()` cross-checking declared `dietaryTags`.
+- Added `GET /personal/compatibility` (`PreferenceController` + `compatibility.hbs`), dossier audit panel on `FoodCatalogController` + `detail.hbs`, consumer navigation shortcuts, and SQL migration `database/migrations/20261206_f18_compatibility_targets.sql`.
+
+---
+
+### Entry 075 | 2026-12-06 23:41:00 +06:00 | Feature F17: Better-Fit Food Recommendations
+
+**What**: Implemented Feature F17 (`personal-food` & `food-catalog` Areas):
+- Built pure zero-DB `RecommendationEngine` and DB orchestrator `RecommendationService` + collocated unit tests enforcing strict same-category filtering, profile conflict exclusion, higher-score ranking, and transparent explanations.
+- Exposed paginated `GET /personal/recommendations` (`PreferenceController` + `recommendations.hbs`) and top-3 same-category alternatives on `FoodCatalogController` + `detail.hbs`.
+
+---
+
 ### Entry 076 | 2026-12-06 23:44:00 +06:00 | Feature N4: Overall Diet Plan Generator (`diet` Area)
 
-**What**: Implemented Feature N4 (`src/areas/diet/`) independently on `n4/overall-diet-plan-generator` (plus updated MVC architecture diagram in `README.md`):
+**What**: Implemented Feature N4 (`src/areas/diet/`) on `n4/overall-diet-plan-generator` (plus updated MVC architecture diagram in `README.md`):
 - Created `DietModule`, entities (`DietTemplate`, `DietPlan`, `DietPlanItem`), DTOs, zero-DB `DietGeneratorEngine`, `DietPlanService`, `DietPlanController` (`/diet/plans`), and mobile-responsive views (`index.hbs`, `detail.hbs`, `swap.hbs`).
 - Enforces Mifflin-St Jeor calculation, `<18`/safe floor blocking advisories, conflict-free 28-slot (7×4) schedules from active catalog foods, swaps within `±15%` daily tolerance, owner-only privacy, and standalone meal adherence with an extensible N1 `IntakeLog` hook (`reconcileAdherenceWithIntakeLogs`).
 - Registered entities/module in `AppModule` & `database.config.ts`, seeded 3 templates via `SEED_DIET_TEMPLATES` & `SeedService`, added `/diet` private cache exclusions in `CacheHeadersInterceptor` & `public/sw.js`, navigation shortcuts, and `database/migrations/20261206_n4_overall_diet_plans.sql`.
