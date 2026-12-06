@@ -22,7 +22,7 @@
   <img src="https://img.shields.io/badge/TypeORM-0.3-FE0803?style=flat-square" alt="TypeORM" />
   <img src="https://img.shields.io/badge/Handlebars-SSR-F0772B?style=flat-square&logo=handlebarsdotjs&logoColor=white" alt="Handlebars SSR" />
   <img src="https://img.shields.io/badge/Tailwind_CSS-Light%20%2F%20Dark-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
-  <img src="https://img.shields.io/badge/Jest-40_unit_%2B_3_E2E_suites-C21325?style=flat-square&logo=jest&logoColor=white" alt="Jest Tests" />
+  <img src="https://img.shields.io/badge/Jest-50_unit_%2B_6_E2E_suites-C21325?style=flat-square&logo=jest&logoColor=white" alt="Jest Tests" />
 </p>
 
 <p>
@@ -50,6 +50,7 @@
 | **Live Platform** | [`truelabel.up.railway.app`](https://truelabel.up.railway.app/) | Live production deployment hosted on Railway |
 | **Sprint 1 Video** | [`youtu.be/E8ALHdqVbfQ`](https://youtu.be/E8ALHdqVbfQ) | End-to-end video walkthrough demonstrating all Sprint 1 features |
 | **Food Catalog** | [`/catalog`](https://truelabel.up.railway.app/catalog) | Search packaged foods, inspect nutrition facts, and view 0–100 quality scores |
+| **Camera Barcode Scanner (OCR)** | [`/catalog/scan`](https://truelabel.up.railway.app/catalog/scan) | Public live camera & photo OCR barcode scanner opening food catalog dossiers |
 | **Food Comparison** | [`/catalog/compare`](https://truelabel.up.railway.app/catalog/compare) | Compare up to 3 same-category foods side by side per 100g/100ml |
 | **Safety Documents Registry** | [`/safety/documents`](https://truelabel.up.railway.app/safety/documents) | Browse verified lab reports and compliance certificates |
 | **Verify Manufacturer Licence** | [`/safety/licence/verify`](https://truelabel.up.railway.app/safety/licence/verify) | Cross-check BSTI, BFSA, FDA, and Halal licences |
@@ -89,32 +90,38 @@ Built with **NestJS**, **TypeORM**, **Handlebars (SSR)**, and **PostgreSQL (Supa
 
 ## Core Features
 
-### 1. Food Catalog, Rule Analysis, Scoring & Comparison (`food-catalog` & `admin`)
+### 1. Food Catalog, Camera OCR Scanner, Scoring & Comparison (`food-catalog` & `admin`)
 - **Multi-Facet Discovery (`F01`)**: Filter packaged products by keyword, category, brand, dietary tags, quality score tier (`minScore`), or direct barcode lookup (`/catalog/barcode/:barcode`).
+- **Public Camera OCR Barcode Scanner (`/catalog/scan`)**: Accessible to anyone without login; scans package barcodes via live device camera or uploaded label photos using client-side **Tesseract.js OCR** (with optional native `BarcodeDetector` acceleration), animated optical reticle feedback, GS1 check-digit validation (`BarcodeOcrParser`), UPC-A/EAN-13 leading-zero fallback, and direct navigation to the matched food catalog dossier.
 - **Rule-Based Ingredient, Additive & Allergen Analysis (`F03`)**: Matches declared ingredients and `E-code`/`INS`/`CI` additives against an admin-maintained `FoodRule` registry (`/admin/rules`), explicitly separating rule-verified ingredients from unclassified/unknown ingredients (never assumed safe).
 - **Explainable 0–100 Quality Score (`F04`)**: Computes a reproducible 5-pillar weighted score (ingredient & allergen transparency, nutrition profile, verification, recall/safety incidents, community feedback) with admin-configurable weights (`/admin/scoring`), `FoodScoreSnapshot` audit history, transparent provisional labels, and a statutory quarantine cap on banned foods.
 - **Same-Category Food Comparison (`F05`)**: Side-by-side comparison of up to three foods in the same category (`/catalog/compare` + floating comparison tray) across score pillars, standardized per-100g/100ml nutrition, ingredients, allergens, and certifications, with cross-category comparison blocking.
 - **Authentic Nutrition Facts & Lifecycle Governance**: Interactive per-serving scaler, manufacturer CRUD with ownership checks, and admin ban/reinstate/archive/delete workflows.
 
-### 2. Personalized Allergen Profiling, Watchlist & Change Alerts (`personal-food`)
-- **Saved Health, Allergen & Metabolic Profiles (`F16` & `N4` Foundation)**: Consumers configure Big-9 allergens, 6 active dietary lifestyles (`Vegan`, `Vegetarian`, `Gluten-Free`, `Dairy-Free`, `Halal`, `Keto`), custom avoided ingredients, per-serving nutrient thresholds, and body metrics (Mifflin-St Jeor BMR/TDEE, macro splits, WHO daily sugar/sodium ceilings, and clinical safe-floor/pediatric advisories).
-- **Automated Conflict Alerts**: Catalog cards, product dossiers, and side-by-side comparisons dynamically highlight personal allergen hazards, dietary mismatches, and nutrition warnings for signed-in consumers.
-- **Watchlist, Scan History & Change Alerts (`F20`)**: Consumers save foods to a watchlist with per-item mute and event preferences (`/personal/watchlist`), revisit timestamped dossier/barcode checks (`/personal/history`), and receive alerts (`/personal/notifications`) for quality score updates, label/ingredient edits, status bans, and consolidated F06 certificate expiries, plus an optional weekly digest (empty weeks send nothing).
+### 2. Personalized Allergen Profiling, Compatibility, Recommendations & Watchlist (`personal-food`)
+- **Saved Health, Allergen & Metabolic Profiles (`F16` & `N4` Foundation)**: Consumers configure Big-9 allergens, 6 active dietary lifestyles (`Vegan`, `Vegetarian`, `Gluten-Free`, `Dairy-Free`, `Halal`, `Keto`), custom avoided ingredients, per-serving nutrient thresholds (`maxSugarPerServing`, `maxSodiumPerServing`, `maxSaturatedFatPerServing`, `minProteinPerServing`, `minFiberPerServing`), and body metrics (Mifflin-St Jeor BMR/TDEE, macro splits, WHO daily sugar/sodium ceilings, and clinical safe-floor/pediatric advisories).
+- **Dual-Basis Compatibility Checker (`F18`)**: Evaluates any catalog food against saved consumer rules on either `per_serving` or `per_100g` basis (`/personal/compatibility`), marking missing nutrients explicitly as `Unknown` and auditing declared `dietaryTags` for ingredient contradictions.
+- **Better-Fit Food Recommendations (`F17`)**: Finds higher-scoring, conflict-free alternatives strictly within the same category (`/personal/recommendations`) with transparent ranking explanations and a scalable SQL-backed live search combobox (`/personal/recommendations/search`) supporting large catalogs.
+- **Automated Conflict Alerts**: Catalog cards, product dossiers, barcode scan previews, and side-by-side comparisons dynamically highlight personal allergen hazards, dietary mismatches, and nutrition warnings for signed-in consumers.
+- **Watchlist, Scan History, Change Alerts & Web Push (`F20`)**: Consumers save foods to a watchlist with per-item mute and event preferences (`/personal/watchlist`), revisit timestamped dossier/barcode checks (`/personal/history`), receive alerts (`/personal/notifications`) for quality score updates, label/ingredient edits, status bans, and consolidated F06 certificate expiries, opt into OneSignal web push notifications, and enable an optional weekly digest.
 
-### 3. Food Safety Documents & Licence Verification (`food-safety`)
+### 3. Weekly Diet Plan Generator (`diet`)
+- **Personalized 7-Day Meal Schedules (`N4`)**: Generates 7-day × 4-meal weekly plans (`/diet/plans`) from active, conflict-free catalog foods calibrated to Mifflin-St Jeor calorie and macro targets, with pediatric/low-calorie safe-floor advisories, meal swaps within `±15%` daily tolerance, and per-meal adherence tracking.
+
+### 4. Food Safety Documents & Licence Verification (`food-safety`)
 - **Compliance Accreditation Uploads**: Food manufacturers submit laboratory analysis reports, ISO/Halal certificates, and statutory compliance filings (`/safety/documents/upload`).
 - **Regulatory Audit Bench**: Safety inspectors review pending certificates and record formal **Approved** or **Rejected** decisions with mandatory audit reasons.
 - **Public Licence Lookup**: Anyone can verify manufacturer trade and food-safety licences (BSTI, BFSA, FDA) against the official registry (`/safety/licence/verify`).
 
-### 4. Community Reviews & Safety Incident Reporting (`community`)
+### 5. Community Reviews & Safety Incident Reporting (`community`)
 - **Credibility-Weighted Reviews**: Consumers write, edit, and manage structured product reviews with server-computed credibility scoring; manufacturers can post official brand responses.
 - **Consumer Safety Reports with Evidence**: Consumers file safety complaints (e.g., tampering, undeclared allergens, spoilage) with private photo evidence stored via Supabase Storage (with automatic local private storage fallback).
 - **Inspector Complaint Queue**: Inspectors and administrators triage reported products, inspect evidence securely via authorized routes, and update investigation statuses.
 
-### 5. Role-Tailored Navigation, Dashboards & Security (`identity` & `common`)
+### 6. Role-Tailored Navigation, Dashboards & Security (`identity` & `common`)
 - **Four Dedicated Role Workspaces**: Tailored dashboards and navigation menus for **Consumers**, **Food Manufacturers**, **Safety Inspectors**, and **System Administrators**.
 - **Defense-in-Depth Security**: Session-based authentication (`bcryptjs` password hashing), `@Roles(...)` RBAC guards, CSRF token protection, authentication rate limiting, and contextual user-friendly 403/404/400 error views.
-- **Anti-FOUC Light & Dark Mode**: Instant theme switching across every view, FDA nutrition panel, and brand logo asset without flash of unstyled content.
+- **Offline Grocery-Aisle PWA & Anti-FOUC Theme**: Service worker (`public/sw.js`) shell/catalog caching, offline product snapshots, and instant Light/Dark mode switching without flash of unstyled content.
 
 ---
 
@@ -205,8 +212,9 @@ TrueLabel/
 │   ├── areas/
 │   │   ├── home/                       # Landing page, About, Contact, Terms, Privacy, Cache Policy
 │   │   ├── identity/                   # Auth (login/register/logout) & role-specific Dashboards
-│   │   ├── food-catalog/               # Catalog search, F03 ingredient analysis, F04 scoring, F05 comparison, CRUD
-│   │   ├── personal-food/              # F16 allergen/diet profile, Mifflin-St Jeor engine, F20 watchlist, history & alerts
+│   │   ├── food-catalog/               # Catalog search, Camera OCR scanner, F03 analysis, F04 scoring, F05 comparison, CRUD
+│   │   ├── personal-food/              # F16 profile, F17 recommendations, F18 compatibility, F20 watchlist, history & alerts
+│   │   ├── diet/                       # N4 weekly diet plan generator, meal swaps & adherence tracking
 │   │   ├── food-safety/                # Compliance documents, inspector review, licence verification
 │   │   ├── community/                  # Credibility-scored reviews, incident reports & photo evidence
 │   │   └── admin/                      # F03 food rule base (/admin/rules) & F04 scoring weights (/admin/scoring)
@@ -214,11 +222,13 @@ TrueLabel/
 │   └── scripts/seed.ts                 # Standalone CLI database seeder
 ├── database/migrations/                # Versioned SQL migrations for PostgreSQL / Supabase
 ├── public/
-│   ├── css/style.css                   # Custom editorial typography, FDA panel & dark mode system
-│   ├── js/                             # Serving scaler, ingredient inspector HUD, compare tray & cursor scripts
+│   ├── css/style.css                   # Custom editorial typography, FDA panel, scanner animations & dark mode
+│   ├── js/                             # Barcode OCR scanner, food picker, serving scaler, compare tray, offline & push scripts
 │   ├── images/                         # Light & dark brand logos, emblem marks, and wordmarks
+│   ├── push/onesignal/                 # Isolated OneSignal push service worker
+│   ├── sw.js                           # Grocery-aisle offline resilience service worker
 │   └── favicon.png                     # Site favicon
-└── test/                               # End-to-end integration test suites (catalog, safety, personal-food)
+└── test/                               # End-to-end integration test suites (6 E2E suites)
 ```
 
 ---
@@ -229,7 +239,8 @@ TrueLabel/
 | :--- | :--- |
 | **Backend Framework** | NestJS 10, Express, TypeScript 5.7 |
 | **Server-Side Views** | Handlebars (`hbs`) with custom domain helpers |
-| **Styling & Design** | Tailwind CSS + custom editorial & dark-mode CSS (`public/css/style.css`) |
+| **Styling & Design** | Pre-compiled Tailwind CSS + custom editorial, scanner & dark-mode CSS (`public/css/style.css`) |
+| **Barcode OCR & PWA** | Client-side Tesseract.js OCR + native `BarcodeDetector` fallback, Service Worker (`public/sw.js`), OneSignal Web Push |
 | **Database & ORM** | PostgreSQL (Supabase) via TypeORM 0.3, with zero-config `sql.js` (SQLite) offline fallback |
 | **File Storage** | Supabase Private Storage Bucket (`report-evidence`) with local private fallback |
 | **Authentication & Security** | `express-session`, `bcryptjs`, `class-validator`, CSRF Guard, RBAC RolesGuard |
@@ -299,7 +310,8 @@ Visit **[http://localhost:3000](http://localhost:3000)** in your browser.
 | Command | Description |
 | :--- | :--- |
 | `npm run start:dev` | Start NestJS in watch mode for local development |
-| `npm run build` | Compile TypeScript and copy Handlebars view assets to `dist/` |
+| `npm run build:css` | Compile and minify Tailwind CSS to `public/css/tailwind.min.css` |
+| `npm run build` | Build minified Tailwind CSS, compile TypeScript, and copy view assets to `dist/` |
 | `npm run start:prod` | Run the compiled production server (`node dist/main`) |
 | `npm run seed` | Seed the database with demo users, products, licences, and safety records |
 | `npm run seed:prod` | Run the compiled seeder against the production build |
@@ -322,8 +334,8 @@ npm test
 npm run test:e2e
 ```
 
-- **40 unit test suites** (`361` unit tests in `src/**/*.spec.ts`)
-- **3 E2E integration test suites** (`test/catalog.e2e-spec.ts`, `test/safety.e2e-spec.ts`, `test/personal-food.e2e-spec.ts`)
+- **50 unit test suites** (`427` unit tests in `src/**/*.spec.ts`)
+- **6 E2E integration test suites** (`29` E2E tests across `test/catalog.e2e-spec.ts`, `test/safety.e2e-spec.ts`, `test/personal-food.e2e-spec.ts`, `test/f17-recommendations.e2e-spec.ts`, `test/f18-compatibility.e2e-spec.ts`, `test/n4-diet-plan.e2e-spec.ts`)
 
 ---
 
@@ -335,9 +347,10 @@ npm run test:e2e
 | **Home** | `GET /`, `/about`, `/contact`, `/terms`, `/privacy`, `/cache-policy` | Public | Landing page & standards documentation |
 | **Auth** | `GET/POST /auth/login`, `GET/POST /auth/register`, `POST /auth/logout` | Public / Auth | Session authentication |
 | **Dashboards** | `GET /dashboard` (`consumer`, `manufacturer`, `inspector`, `admin`) | Role-gated | Role-tailored workspaces & admin user CRUD |
-| **Catalog** | `GET /catalog`, `GET /catalog/compare`, `GET /catalog/product/:id`, `GET /catalog/barcode/:barcode` | Public | Food discovery, same-category comparison, scoring & nutrition panels |
+| **Catalog** | `GET /catalog`, `GET /catalog/scan`, `GET /catalog/scan/lookup`, `GET /catalog/api/barcode/:barcode`, `GET /catalog/compare`, `GET /catalog/product/:id`, `GET /catalog/barcode/:barcode` | Public | Food discovery, Camera OCR barcode scanner, same-category comparison, scoring & nutrition panels |
 | **Catalog Manage** | `GET/POST /catalog/manage/create`, `/:id/edit`, `/:id/archive`, `/:id/ban`, `/:id/unban`, `/:id/delete` | Manufacturer, Admin | Product lifecycle & regulatory ban governance |
-| **Personal Food** | `GET/POST /personal/profile`, `GET/POST /personal/watchlist*`, `GET/POST /personal/history*`, `GET/POST /personal/notifications*` | Consumer, Admin | Dietary preferences, Big-9 allergen alerts, watchlist, scan history & change alerts |
+| **Personal Food** | `GET/POST /personal/profile`, `GET /personal/compatibility`, `GET /personal/recommendations`, `GET /personal/recommendations/search`, `GET/POST /personal/watchlist*`, `GET/POST /personal/history*`, `GET/POST /personal/notifications*` | Consumer, Admin | Dietary preferences, dual-basis compatibility, better-fit recommendations, watchlist, scan history & change alerts |
+| **Diet Plans** | `GET/POST /diet/plans`, `GET /diet/plans/:id`, `GET/POST /diet/plans/:id/swap`, `POST /diet/plans/:id/adherence` | Consumer, Admin | Personalized 7-day × 4-meal diet plans, swaps & adherence tracking |
 | **Admin Governance** | `GET/POST /admin/rules*`, `GET/POST /admin/scoring*` | Admin | Manage F03 food rules, trigger recalculation & tune F04 scoring weights |
 | **Food Safety** | `GET /safety/documents`, `GET /safety/licence/verify` | Public | Verified safety registry & licence lookup |
 | **Safety Upload** | `GET/POST /safety/documents/upload` | Manufacturer, Admin | Submit compliance certificates |
