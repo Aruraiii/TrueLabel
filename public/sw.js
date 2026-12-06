@@ -8,6 +8,7 @@ const STATIC_ASSETS = [
   '/js/truelabel-actions.js',
   '/js/truelabel-offline.js',
   '/js/truelabel-barcode-scanner.js',
+  '/js/truelabel-food-picker.js',
   '/images/logo-mark.png',
   '/images/logo-wordmark.png',
   '/favicon.png',

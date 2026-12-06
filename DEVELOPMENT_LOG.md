@@ -1654,3 +1654,17 @@
   - `./node_modules/.bin/tsc --noEmit` & `npm run build` (`build:css` + `nest build`) passed.
   - `npm test`: **50/50 test suites passed, 423/423 unit tests passed**.
   - `DB_TYPE=sqljs npm run test:e2e -- test/catalog.e2e-spec.ts`: **16/16 E2E tests passed**.
+
+---
+
+### Entry 078 | 2026-12-07 00:41:00 +06:00 | Scanner Reticle Animations & Scalable Recommendations Search Combobox
+
+**What**:
+1. **Optical Camera OCR Animations (`public/css/style.css`, `src/areas/food-catalog/views/scan.hbs`, `public/js/truelabel-barcode-scanner.js`)**:
+   - Added animated sweeping laser beam, subtle optical grid, corner bracket breathing, OCR frame pulse, barcode lock state, and `prefers-reduced-motion` support.
+2. **Scalable Baseline Food Picker (`personal-food` Area — Feature F17)**:
+   - Replaced the bounded `<select>` dropdown in `src/areas/personal-food/views/recommendations.hbs` with a live database-backed search combobox (`public/js/truelabel-food-picker.js`), `GET /personal/recommendations/search` (`PreferenceController`), and SQL `searchCatalogProductsForPicker()` (`RecommendationService`), plus a quick `/catalog/scan` shortcut and multi-match switching pills.
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit` & `npm run build` passed.
+  - `npm test`: **50/50 test suites passed, 427/427 unit tests passed**.
+  - `DB_TYPE=sqljs npm run test:e2e -- test/f17-recommendations.e2e-spec.ts`: **3/3 E2E tests passed**.

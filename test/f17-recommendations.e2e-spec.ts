@@ -42,5 +42,22 @@ describe('Feature F17: Better-Fit Food Recommendations (E2E)', () => {
     expect(res.text).toContain('Same-category filter locked to');
     expect(res.text).toContain('Beverages');
     expect(res.text).toContain('Food Quality Score');
+    expect(res.text).not.toContain('<select');
+    expect(res.text).toContain('role="combobox"');
+  });
+
+  it('supports live baseline food search API /personal/recommendations/search', async () => {
+    const agent = request.agent(app.getHttpServer());
+    await agent.get('/auth/switch-role/consumer').expect(302);
+
+    const searchRes = await agent
+      .get('/personal/recommendations/search?q=Coca-Cola&limit=5')
+      .expect(200);
+
+    expect(searchRes.body.query).toBe('Coca-Cola');
+    expect(Array.isArray(searchRes.body.items)).toBe(true);
+    expect(searchRes.body.items.length).toBeGreaterThanOrEqual(1);
+    expect(searchRes.body.items[0].brand).toContain('Coca-Cola');
+    expect(searchRes.body.items[0].name).toContain('Cola');
   });
 });
