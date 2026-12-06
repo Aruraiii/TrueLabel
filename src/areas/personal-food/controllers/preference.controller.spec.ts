@@ -61,6 +61,9 @@ describe('PreferenceController (Unit Tests)', () => {
       listCatalogProductsForSelection: jest.fn().mockResolvedValue([
         { id: 10, name: 'Cola', brand: 'Co', category: 'Beverages', qualityScore: 40 },
       ]),
+      searchCatalogProductsForPicker: jest.fn().mockResolvedValue([
+        { id: 10, name: 'Cola', brand: 'Co', category: 'Beverages', qualityScore: 40 },
+      ]),
       loadHydratedProductById: jest.fn().mockResolvedValue({
         id: 10,
         name: 'Cola',
@@ -249,6 +252,26 @@ describe('PreferenceController (Unit Tests)', () => {
         expect.objectContaining({ productId: 10, page: 1, limit: 6 }),
       );
       expect(vm.result?.sameCategoryOnly).toBe('Beverages');
+    });
+
+    it('getRecommendations resolves by search query q without forcing default starter productId', async () => {
+      service.findOrCreate.mockResolvedValue(mockProfile as any);
+      const req: any = { session: { user: { id: 5, role: 'consumer' } } };
+
+      const vm = await controller.getRecommendations(req, undefined, 'Cola', '1');
+
+      expect(recommendationService.getRecommendations).toHaveBeenCalledWith(
+        expect.objectContaining({ productId: undefined, q: 'Cola', page: 1, limit: 6 }),
+      );
+      expect(vm.searchQuery).toBe('Cola');
+    });
+
+    it('searchRecommendationFoods returns bounded DB search matches for combobox', async () => {
+      const result = await controller.searchRecommendationFoods('Cola', '10');
+
+      expect(recommendationService.searchCatalogProductsForPicker).toHaveBeenCalledWith('Cola', 10);
+      expect(result.query).toBe('Cola');
+      expect(result.items).toHaveLength(1);
     });
   });
 });

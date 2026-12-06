@@ -45,17 +45,53 @@ export class RecommendationService {
   }
 
   /**
-   * Compact picker list of active catalog products for checker & recommender forms.
+   * Starter list of low-scoring active catalog foods for quick-pick suggestion chips.
    */
-  async listCatalogProductsForSelection(): Promise<
+  async listCatalogProductsForSelection(
+    limit: number = 6,
+  ): Promise<
     Array<Pick<FoodProduct, 'id' | 'name' | 'brand' | 'category' | 'qualityScore' | 'barcode'>>
   > {
+    const safeLimit = Math.min(12, Math.max(1, Number(limit) || 6));
     return this.productRepo.find({
       where: { status: 'active' },
       select: ['id', 'name', 'brand', 'category', 'qualityScore', 'barcode'],
       order: { qualityScore: 'ASC', name: 'ASC' },
-      take: 60,
+      take: safeLimit,
     });
+  }
+
+  /**
+   * Scalable SQL search for the baseline food combobox (supports 10,000+ catalog foods).
+   */
+  async searchCatalogProductsForPicker(
+    q?: string,
+    limit: number = 10,
+  ): Promise<
+    Array<Pick<FoodProduct, 'id' | 'name' | 'brand' | 'category' | 'qualityScore' | 'barcode'>>
+  > {
+    const safeLimit = Math.min(20, Math.max(1, Number(limit) || 10));
+    const trimmed = (q || '').trim();
+
+    if (!trimmed) {
+      return this.listCatalogProductsForSelection(safeLimit);
+    }
+
+    const term = `%${trimmed.toLowerCase()}%`;
+    const barcodeTerm = `%${trimmed}%`;
+
+    return this.productRepo
+      .createQueryBuilder('p')
+      .select(['p.id', 'p.name', 'p.brand', 'p.category', 'p.qualityScore', 'p.barcode'])
+      .where('p.status = :status', { status: 'active' })
+      .andWhere(
+        '(LOWER(p.name) LIKE :term OR LOWER(p.brand) LIKE :term OR LOWER(p.category) LIKE :term OR p.barcode LIKE :barcodeTerm)',
+        { term, barcodeTerm },
+      )
+      .orderBy('p.qualityScore', 'ASC')
+      .addOrderBy('p.name', 'ASC')
+      .take(safeLimit)
+      .getMany();
   }
 
   /**

@@ -42,9 +42,11 @@ describe('RecommendationService (Unit Tests - F17)', () => {
 
   beforeEach(async () => {
     const mockQb: any = {
+      select: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
       andWhere: jest.fn().mockReturnThis(),
       orderBy: jest.fn().mockReturnThis(),
+      addOrderBy: jest.fn().mockReturnThis(),
       take: jest.fn().mockReturnThis(),
       getMany: jest.fn().mockResolvedValue([altProduct]),
       getOne: jest.fn().mockResolvedValue(targetProduct),
@@ -110,5 +112,39 @@ describe('RecommendationService (Unit Tests - F17)', () => {
     expect(res!.items[0].product.id).toBe(11);
     expect(res!.items[0].scoreDelta).toBe(49);
     expect(res!.totalPages).toBe(1);
+  });
+
+  it('searchCatalogProductsForPicker pushes search term to SQL with bounded limit', async () => {
+    const qb = productRepo.createQueryBuilder();
+    qb.getMany.mockResolvedValue([targetProduct]);
+
+    const items = await service.searchCatalogProductsForPicker('Cola', 10);
+
+    expect(items).toEqual([targetProduct]);
+    expect(qb.select).toHaveBeenCalledWith([
+      'p.id',
+      'p.name',
+      'p.brand',
+      'p.category',
+      'p.qualityScore',
+      'p.barcode',
+    ]);
+    expect(qb.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining('LOWER(p.name) LIKE :term'),
+      { term: '%cola%', barcodeTerm: '%Cola%' },
+    );
+    expect(qb.take).toHaveBeenCalledWith(10);
+  });
+
+  it('searchCatalogProductsForPicker falls back to bounded starter selection when query is empty', async () => {
+    const items = await service.searchCatalogProductsForPicker('   ', 6);
+
+    expect(productRepo.find).toHaveBeenCalledWith({
+      where: { status: 'active' },
+      select: ['id', 'name', 'brand', 'category', 'qualityScore', 'barcode'],
+      order: { qualityScore: 'ASC', name: 'ASC' },
+      take: 6,
+    });
+    expect(items).toHaveLength(2);
   });
 });

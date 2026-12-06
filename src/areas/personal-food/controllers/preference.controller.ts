@@ -164,7 +164,33 @@ export class PreferenceController {
   }
 
   /**
-   * Feature F17: Better-Fit Food Recommendations (Strictly Same-Category)
+   * Live search API for Better-Fit baseline food combobox (scales to 10,000+ catalog foods).
+   */
+  @Get('recommendations/search')
+  @UseGuards(AuthenticatedGuard, RolesGuard)
+  @Roles('consumer', 'admin')
+  async searchRecommendationFoods(
+    @Query('q') q?: string,
+    @Query('limit') limit?: string,
+  ) {
+    if (!this.recommendationService) {
+      return { items: [], query: (q || '').trim() };
+    }
+
+    const parsedLimit = Math.min(20, Math.max(1, Number(limit) || 10));
+    const items =
+      typeof this.recommendationService.searchCatalogProductsForPicker === 'function'
+        ? await this.recommendationService.searchCatalogProductsForPicker(q, parsedLimit)
+        : await this.recommendationService.listCatalogProductsForSelection();
+
+    return {
+      query: (q || '').trim(),
+      items,
+    };
+  }
+
+  /**
+   * Feature F17: Same-Category Better-Fit Food Recommendations Page
    */
   @Get('recommendations')
   @UseGuards(AuthenticatedGuard, RolesGuard)
@@ -177,24 +203,36 @@ export class PreferenceController {
     @Query('page') page?: string,
   ) {
     const user = req.session.user;
-    const [profile, pickerProducts] = await Promise.all([
+    const cleanQuery = (q || '').trim();
+    const explicitProductId =
+      productId && Number.isFinite(Number(productId)) && Number(productId) > 0
+        ? Number(productId)
+        : undefined;
+
+    const [profile, starterFoods, queryMatches] = await Promise.all([
       this.preferenceService.findOrCreate(user.id),
       this.recommendationService
-        ? this.recommendationService.listCatalogProductsForSelection()
+        ? this.recommendationService.listCatalogProductsForSelection(6)
         : this.preferenceService.listCatalogProductsForCompatibility(),
+      cleanQuery &&
+      this.recommendationService &&
+      typeof this.recommendationService.searchCatalogProductsForPicker === 'function'
+        ? this.recommendationService.searchCatalogProductsForPicker(cleanQuery, 5)
+        : Promise.resolve([]),
     ]);
 
-    const parsedProductId = productId
-      ? Number(productId)
-      : !q && pickerProducts.length > 0
-        ? pickerProducts[0].id
-        : undefined;
+    const parsedProductId =
+      explicitProductId !== undefined
+        ? explicitProductId
+        : !cleanQuery && starterFoods.length > 0
+          ? starterFoods[0].id
+          : undefined;
 
     const result = this.recommendationService
       ? await this.recommendationService
           .getRecommendations({
             productId: parsedProductId,
-            q,
+            q: cleanQuery || undefined,
             profile,
             page: Number(page) || 1,
             limit: 6,
@@ -202,21 +240,25 @@ export class PreferenceController {
           .catch(() => null)
       : null;
 
+    const activeTargetId = result?.targetProduct?.id || parsedProductId || null;
+    const alternateMatches = (queryMatches || []).filter(
+      (item) => item.id !== activeTargetId,
+    );
+
     return {
       title: 'Better-Fit Food Recommendations — TrueLabel',
       activeNav: 'recommendations',
       user,
       profile,
-      pickerProducts,
-      selectedProductId: result?.targetProduct?.id || parsedProductId || null,
-      searchQuery: q || '',
+      starterFoods: (starterFoods || []).slice(0, 6),
+      alternateMatches,
+      selectedProductId: activeTargetId,
+      searchQuery: cleanQuery,
       result,
       basePath: '/personal/recommendations',
       queryParams: new URLSearchParams({
-        ...(result?.targetProduct?.id
-          ? { productId: String(result.targetProduct.id) }
-          : {}),
-        ...(q ? { q } : {}),
+        ...(activeTargetId ? { productId: String(activeTargetId) } : {}),
+        ...(cleanQuery ? { q: cleanQuery } : {}),
       }).toString(),
     };
   }
