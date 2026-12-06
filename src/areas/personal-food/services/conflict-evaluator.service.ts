@@ -65,7 +65,11 @@ export class ConflictEvaluatorService {
           (profile.dislikedIngredients && profile.dislikedIngredients.length > 0) ||
           profile.maxSugarPerServing ||
           profile.maxSodiumPerServing ||
-          profile.minProteinPerServing),
+          profile.minProteinPerServing ||
+          (profile.maxSaturatedFatPerServing !== null &&
+            profile.maxSaturatedFatPerServing !== undefined) ||
+          (profile.minFiberPerServing !== null &&
+            profile.minFiberPerServing !== undefined)),
     );
 
     if (!isConfigured || !profile) {
@@ -588,6 +592,62 @@ export class ConflictEvaluatorService {
             severity: 'info',
             title: 'Protein Target Inadequate',
             description: `${servingProtein.toFixed(1)}g protein per serving is below your target minimum of ${profile.minProteinPerServing}g.`,
+            source: 'Nutrition Facts',
+          });
+        }
+      }
+    }
+
+    if (
+      profile.maxSaturatedFatPerServing !== null &&
+      profile.maxSaturatedFatPerServing !== undefined &&
+      profile.maxSaturatedFatPerServing >= 0 &&
+      product.nutritionFacts
+    ) {
+      const satFatFact = product.nutritionFacts.find((n) =>
+        n.nutrient.toLowerCase().includes('saturated fat'),
+      );
+      if (satFatFact) {
+        const servingSatFat =
+          satFatFact.amountPerServing !== null && satFatFact.amountPerServing !== undefined
+            ? satFatFact.amountPerServing
+            : (satFatFact.amountPer100g * (product.servingSize || 100)) / 100;
+
+        if (servingSatFat > profile.maxSaturatedFatPerServing) {
+          conflicts.push({
+            category: 'nutrition',
+            severity: 'info',
+            title: 'Saturated Fat Target Exceeded',
+            description: `${servingSatFat.toFixed(1)}g saturated fat per serving exceeds your limit of ${profile.maxSaturatedFatPerServing}g.`,
+            source: 'Nutrition Facts',
+          });
+        }
+      }
+    }
+
+    if (
+      profile.minFiberPerServing !== null &&
+      profile.minFiberPerServing !== undefined &&
+      profile.minFiberPerServing > 0 &&
+      product.nutritionFacts
+    ) {
+      const fiberFact = product.nutritionFacts.find(
+        (n) =>
+          n.nutrient.toLowerCase().includes('fiber') ||
+          n.nutrient.toLowerCase().includes('fibre'),
+      );
+      if (fiberFact) {
+        const servingFiber =
+          fiberFact.amountPerServing !== null && fiberFact.amountPerServing !== undefined
+            ? fiberFact.amountPerServing
+            : (fiberFact.amountPer100g * (product.servingSize || 100)) / 100;
+
+        if (servingFiber < profile.minFiberPerServing) {
+          conflicts.push({
+            category: 'nutrition',
+            severity: 'info',
+            title: 'Dietary Fiber Target Inadequate',
+            description: `${servingFiber.toFixed(1)}g fiber per serving is below your target minimum of ${profile.minFiberPerServing}g.`,
             source: 'Nutrition Facts',
           });
         }

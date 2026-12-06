@@ -1,10 +1,12 @@
 // Feature F16: Food Preference & Allergen Profile Orchestrator
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PreferenceProfile } from '../models/preference-profile.entity';
 import { UpdatePreferenceProfileDto } from '../models/dto/update-preference-profile.dto';
 import { FoodProduct } from '../../food-catalog/models/food-product.entity';
+import { Ingredient } from '../../food-catalog/models/ingredient.entity';
+import { NutritionFact } from '../../food-catalog/models/nutrition-fact.entity';
 import {
   ConflictEvaluatorService,
   ConflictEvaluationResult,
@@ -19,6 +21,11 @@ import {
   DailyCeilings,
   ACTIVITY_MULTIPLIERS,
 } from './metabolic-calculator.service';
+import {
+  CompatibilityBasis,
+  CompatibilityCheckerService,
+  CompatibilityReport,
+} from './compatibility-checker.service';
 
 // Re-export domain contracts & constants for backward compatibility across all callers
 export {
@@ -33,14 +40,24 @@ export {
   MetabolicProfileResult,
   ACTIVITY_MULTIPLIERS,
 } from './metabolic-calculator.service';
+export {
+  CompatibilityBasis,
+  CompatibilityReport,
+} from './compatibility-checker.service';
 
 @Injectable()
 export class PreferenceService {
+  private _fallbackCompatibilityChecker?: CompatibilityCheckerService;
+
   constructor(
     @InjectRepository(PreferenceProfile)
     private readonly profileRepo: Repository<PreferenceProfile>,
     private readonly conflictEvaluator: ConflictEvaluatorService,
     private readonly metabolicCalculator: MetabolicCalculatorService,
+    @Optional() private readonly compatibilityChecker?: CompatibilityCheckerService,
+    @Optional() @InjectRepository(FoodProduct) private readonly productRepo?: Repository<FoodProduct>,
+    @Optional() @InjectRepository(Ingredient) private readonly ingredientRepo?: Repository<Ingredient>,
+    @Optional() @InjectRepository(NutritionFact) private readonly nutritionRepo?: Repository<NutritionFact>,
   ) {}
 
   /**
@@ -65,6 +82,8 @@ export class PreferenceService {
         maxSugarPerServing: null,
         maxSodiumPerServing: null,
         minProteinPerServing: null,
+        maxSaturatedFatPerServing: null,
+        minFiberPerServing: null,
       });
       profile = await this.profileRepo.save(profile);
     }
@@ -111,6 +130,18 @@ export class PreferenceService {
           ? Number(dto.minProteinPerServing)
           : null;
     }
+    if (dto.maxSaturatedFatPerServing !== undefined) {
+      profile.maxSaturatedFatPerServing =
+        dto.maxSaturatedFatPerServing !== null && dto.maxSaturatedFatPerServing !== undefined
+          ? Number(dto.maxSaturatedFatPerServing)
+          : null;
+    }
+    if (dto.minFiberPerServing !== undefined) {
+      profile.minFiberPerServing =
+        dto.minFiberPerServing !== null && dto.minFiberPerServing !== undefined
+          ? Number(dto.minFiberPerServing)
+          : null;
+    }
     if (dto.age !== undefined) {
       profile.age = dto.age !== null && dto.age !== undefined ? Number(dto.age) : null;
     }
@@ -152,5 +183,56 @@ export class PreferenceService {
    */
   calculateMetabolicPlan(profile: PreferenceProfile | null): MetabolicProfileResult {
     return this.metabolicCalculator.calculateMetabolicPlan(profile);
+  }
+
+  /**
+   * Feature F18: Nutrition & Dietary Compatibility Checker.
+   * Delegates dual-basis evaluation and label tag audits to CompatibilityCheckerService.
+   */
+  checkProductCompatibility(
+    profile: PreferenceProfile | null,
+    product: FoodProduct,
+    basis: CompatibilityBasis = 'per_serving',
+  ): CompatibilityReport {
+    if (!this.compatibilityChecker && !this._fallbackCompatibilityChecker) {
+      this._fallbackCompatibilityChecker = new CompatibilityCheckerService();
+    }
+    const checker = this.compatibilityChecker || this._fallbackCompatibilityChecker!;
+    return checker.checkProductCompatibility(profile, product, basis);
+  }
+
+  /**
+   * Compact picker list of active catalog products for F18 compatibility checker.
+   */
+  async listCatalogProductsForCompatibility(): Promise<
+    Array<Pick<FoodProduct, 'id' | 'name' | 'brand' | 'category' | 'qualityScore' | 'barcode'>>
+  > {
+    if (!this.productRepo) return [];
+    return this.productRepo.find({
+      where: { status: 'active' },
+      select: ['id', 'name', 'brand', 'category', 'qualityScore', 'barcode'],
+      order: { qualityScore: 'ASC', name: 'ASC' },
+      take: 60,
+    });
+  }
+
+  /**
+   * Hydrate single catalog product with ingredients & nutrition facts for F18 evaluation.
+   */
+  async loadProductForCompatibility(id: number): Promise<FoodProduct | null> {
+    if (!this.productRepo) return null;
+    const product = await this.productRepo.findOne({ where: { id } });
+    if (!product) return null;
+    const [ingredients, nutritionFacts] = await Promise.all([
+      this.ingredientRepo
+        ? this.ingredientRepo.find({ where: { product: { id } } as any })
+        : Promise.resolve([]),
+      this.nutritionRepo
+        ? this.nutritionRepo.find({ where: { product: { id } } as any })
+        : Promise.resolve([]),
+    ]);
+    product.ingredients = ingredients;
+    product.nutritionFacts = nutritionFacts;
+    return product;
   }
 }

@@ -1610,3 +1610,12 @@
    - Added `saveSession()` in `src/areas/identity/controllers/auth.controller.ts` so `demoSwitchRole`, `handleLogin`, and `handleRegister` await `req.session.save()` before issuing `302 /`, and cleared `connect.sid` on `handleLogout`.
 - **Verification**:
   - `./node_modules/.bin/tsc --noEmit`, `npm run build`, `npm test`, and `DB_TYPE=sqljs npm run test:e2e`.
+
+---
+
+### Entry 074 | 2026-12-06 23:38:00 +06:00 | Feature F18: Nutrition & Dietary Compatibility Checker
+
+**What**: Implemented Feature F18 (`personal-food` & `food-catalog` Areas):
+- Added `maxSaturatedFatPerServing` & `minFiberPerServing` to `PreferenceProfile`, `UpdatePreferenceProfileDto`, `ConflictEvaluatorService`, `PreferenceService`, and `profile.hbs`.
+- Built zero-DB `CompatibilityCheckerService` + unit tests verifying dual-basis (`per_serving` vs `per_100g`) nutrition comparisons, explicit `Unknown` marking on missing metrics, `unknown_not_safe` handling for unverified ingredients, and `auditDietaryTagConsistency()` cross-checking declared `dietaryTags`.
+- Added `GET /personal/compatibility` (`PreferenceController` + `compatibility.hbs`), dossier audit panel on `FoodCatalogController` + `detail.hbs`, consumer navigation shortcuts, and SQL migration `database/migrations/20261206_f18_compatibility_targets.sql`.
