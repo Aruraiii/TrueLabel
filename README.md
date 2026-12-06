@@ -147,34 +147,47 @@ The database seed (`npm run seed`) provisions ready-to-use demo accounts for eve
 
 ## Architecture
 
-TrueLabel enforces strict **Model-View-Controller (MVC)** separation organized by **Domain Areas**:
+TrueLabel enforces strict **Model-View-Controller (MVC)** separation organized by **Domain Areas**. Every user interaction begins in a rendered **Mock Viewport** (browser UI, forms, and action controls) before dispatching an **HTTPS Request** to the NestJS Controller, and every server-rendered response updates that viewport to close the MVC loop:
 
 ```mermaid
-flowchart LR
-    subgraph Browser ["Client Browser"]
-        Req["HTTP Request"]
-        Res["Rendered HTML"]
+flowchart TD
+    subgraph Client ["Browser / Client"]
+        User(["User / Stakeholder"])
+        VP["Mock Viewport<br/>Rendered UI · Forms · Links · Interactive Controls"]
+        Req["HTTPS Request<br/>(GET / POST / Form Submit)"]
+        Res["Rendered HTML Response"]
     end
 
-    subgraph Controller ["Controller Layer (Thin)"]
-        Ctrl["Area Controller<br/>Routing · DTO Validation · RBAC Guards"]
+    subgraph Area_Module ["Area Module (e.g. food-catalog.module.ts)"]
+        subgraph Controller_Layer ["Controller Layer — thin"]
+            Ctrl["Area Controller<br/>Route mapping · DTO validation<br/>Guards / RBAC · Service call<br/>ViewModel or redirect"]
+        end
+
+        subgraph Service_Layer ["Model Layer — Domain Services (thick)"]
+            Svc["Domain Service<br/>Business rules · Algorithms<br/>Transactions · Events<br/>TypeORM repository calls"]
+        end
+
+        subgraph Model_Layer ["Model Layer — Entities & DTOs"]
+            Model["TypeORM Entities<br/>class-validator DTOs<br/>Schema constraints"]
+        end
+
+        subgraph View_Layer ["View Layer"]
+            View["Handlebars (.hbs) templates<br/>Semantic HTML · Tailwind CSS<br/>Registered HBS helpers only"]
+        end
     end
 
-    subgraph Domain ["Domain & Model Layer (Thick)"]
-        Svc["Domain Services<br/>Scoring · Allergen Matching · Auditing"]
-        Repo["TypeORM Entities & Repositories"]
-    end
+    DB[("PostgreSQL / Supabase<br/>(sql.js fallback in dev)")]
 
-    subgraph View ["View Layer (Pure Presentation)"]
-        HBS["Handlebars Templates (.hbs)<br/>Layouts · Partials · Helpers"]
-    end
-
+    User -->|"Interacts with UI"| VP
+    VP -->|"Triggers action"| Req
     Req --> Ctrl
-    Ctrl -->|Validated DTO| Svc
-    Svc <--> Repo
-    Svc -->|Typed Result| Ctrl
-    Ctrl -->|ViewModel| HBS
-    HBS --> Res
+    Ctrl -->|"Validated DTO"| Svc
+    Svc <--> Model
+    Model <--> DB
+    Svc -->|"Domain data"| Ctrl
+    Ctrl -->|"ViewModel"| View
+    View --> Res
+    Res -->|"Renders updated view"| VP
 ```
 
 ### Project Structure

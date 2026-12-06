@@ -12,6 +12,7 @@ import { ManufacturerLicence } from '../areas/food-safety/models/manufacturer-li
 import { FoodReview } from '../areas/community/models/food-review.entity';
 import { FoodReport } from '../areas/community/models/food-report.entity';
 import { FoodRule } from '../areas/admin/models/food-rule.entity';
+import { DietTemplate } from '../areas/diet/models/diet-template.entity';
 import { CatalogService } from '../areas/food-catalog/services/catalog.service';
 import { IngredientAnalyzerService } from '../areas/food-catalog/services/ingredient-analyzer.service';
 import { FoodScoreService } from '../areas/food-catalog/services/food-score.service';
@@ -25,6 +26,7 @@ import {
   SEED_REVIEWS,
   SEED_REPORTS,
   SEED_FOOD_RULES,
+  SEED_DIET_TEMPLATES,
   SeedProductDefinition,
 } from './seeds';
 
@@ -55,6 +57,9 @@ export class SeedService {
     @InjectRepository(FoodRule)
     private readonly foodRuleRepo?: Repository<FoodRule>,
     @Optional()
+    @InjectRepository(DietTemplate)
+    private readonly dietTemplateRepo?: Repository<DietTemplate>,
+    @Optional()
     private readonly catalogService?: CatalogService,
     @Optional()
     private readonly ingredientAnalyzer?: IngredientAnalyzerService,
@@ -76,6 +81,7 @@ export class SeedService {
     await this.seedManufacturerLicences();
     await this.seedFoodSafetyDocuments();
     await this.seedCommunityReviewsAndReports();
+    await this.seedDietTemplates();
     if (this.foodScoreService) {
       await this.foodScoreService.getActiveConfig();
       const scoreSummary = await this.foodScoreService.recalculateAllScores('seed');
@@ -590,5 +596,36 @@ export class SeedService {
       }
     }
     this.logger.log(`Synchronized ${SEED_REPORTS.length} safety complaint reports.`);
+  }
+
+  /**
+   * Seed clinically sourced N4 diet templates idempotently by templateKey.
+   */
+  private async seedDietTemplates(): Promise<void> {
+    if (!this.dietTemplateRepo) {
+      return;
+    }
+    for (const tmpl of SEED_DIET_TEMPLATES) {
+      const existing = await this.dietTemplateRepo.findOne({
+        where: { templateKey: tmpl.templateKey },
+      });
+      if (!existing) {
+        await this.dietTemplateRepo.save(this.dietTemplateRepo.create(tmpl));
+      } else {
+        existing.name = tmpl.name;
+        existing.goalType = tmpl.goalType;
+        existing.description = tmpl.description;
+        existing.calorieAdjustment = tmpl.calorieAdjustment;
+        existing.proteinPct = tmpl.proteinPct;
+        existing.carbsPct = tmpl.carbsPct;
+        existing.fatPct = tmpl.fatPct;
+        existing.sourceCitation = tmpl.sourceCitation;
+        existing.reviewStatus = tmpl.reviewStatus;
+        existing.reviewedByRole = tmpl.reviewedByRole;
+        existing.isActive = tmpl.isActive;
+        await this.dietTemplateRepo.save(existing);
+      }
+    }
+    this.logger.log(`Synchronized ${SEED_DIET_TEMPLATES.length} N4 diet plan templates.`);
   }
 }

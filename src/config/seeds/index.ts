@@ -8,3 +8,4 @@ export * from './banned-products.seed';
 export * from './safety-registry.seed';
 export * from './community.seed';
 export * from './food-rules.seed';
+export * from './diet-templates.seed';

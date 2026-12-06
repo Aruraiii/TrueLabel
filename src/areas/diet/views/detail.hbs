@@ -1,0 +1,137 @@
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+  <!-- Plan Header -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div class="space-y-1.5">
+      <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+        <a href="/diet/plans" class="hover:underline">&larr; All weekly plans</a>
+        <span>&bull;</span>
+        <span>{{goalLabel}}</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white tracking-tight">
+        Weekly Diet Plan #{{plan.id}}
+      </h1>
+      <p class="text-xs font-mono text-slate-600 dark:text-slate-300">
+        {{plan.startDate}} to {{plan.endDate}} &bull; Target: {{plan.targetCalories}} kcal/day &bull; {{plan.targetProteinGrams}}g P / {{plan.targetCarbsGrams}}g C / {{plan.targetFatGrams}}g F
+      </p>
+    </div>
+
+    <div class="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl px-4 py-3 text-right shrink-0">
+      <div class="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">Weekly meal adherence</div>
+      <div class="text-2xl font-black font-mono text-emerald-950 dark:text-white">{{plan.adherencePercentage}}%</div>
+      <div class="text-[11px] text-emerald-700 dark:text-emerald-400">Logged meal check-offs (N1-ready)</div>
+    </div>
+  </div>
+
+  {{#if success}}
+    <div class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+      {{success}}
+    </div>
+  {{/if}}
+
+  {{#if error}}
+    <div class="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-xs font-semibold text-rose-900 dark:text-rose-200">
+      {{error}}
+    </div>
+  {{/if}}
+
+  <!-- Documented Formula & Clinical Safety Card -->
+  <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-2">
+    <div class="text-xs font-bold text-slate-900 dark:text-white">Documented energy &amp; macro derivation (Mifflin-St Jeor)</div>
+    <p class="text-xs font-mono text-slate-600 dark:text-slate-300 leading-relaxed">{{plan.formulaDescription}}</p>
+    <p class="text-[11px] text-slate-500 dark:text-slate-400">
+      Baseline BMR {{plan.bmr}} kcal &bull; Maintenance TDEE {{plan.tdee}} kcal &bull; Meal swaps enforce strict allergy/dietary clearance and &plusmn;15% daily calorie tolerance.
+    </p>
+  </div>
+
+  <!-- Day 1-7 Navigation Tabs -->
+  <div class="flex flex-wrap items-center gap-2">
+    {{#each dayBuckets}}
+      <a
+        href="/diet/plans/{{../plan.id}}?day={{this.dayNum}}"
+        class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-bold border transition-colors {{#if this.isActive}}bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100{{else}}bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800{{/if}}"
+      >
+        Day {{this.dayNum}} ({{this.totalDayCalories}} kcal)
+      </a>
+    {{/each}}
+    <a
+      href="/diet/plans/{{plan.id}}?day=all"
+      class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-bold border transition-colors {{#if showAllDays}}bg-emerald-700 text-white border-emerald-700{{else}}bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800{{/if}}"
+    >
+      All 7 days
+    </a>
+  </div>
+
+  <!-- Scheduled Meal Cards -->
+  <div class="space-y-6">
+    {{#each visibleDays}}
+      <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h2 class="text-sm font-extrabold text-slate-950 dark:text-white">Day {{this.dayNum}} schedule</h2>
+          <span class="text-xs font-mono font-bold text-slate-700 dark:text-slate-200">
+            Day total: {{this.totalDayCalories}} / {{../plan.targetCalories}} kcal
+          </span>
+        </div>
+
+        <div class="divide-y divide-slate-200 dark:divide-slate-800">
+          {{#each this.items}}
+            <div class="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 {{#if this.isCompleted}}bg-emerald-50/40 dark:bg-emerald-950/15{{/if}}">
+              <div class="space-y-1.5 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-[11px] font-bold">
+                    {{this.slotLabel}}
+                  </span>
+                  <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-semibold">
+                    {{this.productCategorySnapshot}}
+                  </span>
+                  {{#if this.isSwapped}}
+                    <span class="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold">
+                      Swapped from {{this.originalProductName}}
+                    </span>
+                  {{/if}}
+                </div>
+
+                <div>
+                  {{#if this.productId}}
+                    <a href="/catalog/product/{{this.productId}}" class="text-base font-extrabold text-slate-950 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400">
+                      {{this.productNameSnapshot}}
+                    </a>
+                  {{else}}
+                    <span class="text-base font-extrabold text-slate-950 dark:text-white">{{this.productNameSnapshot}}</span>
+                  {{/if}}
+                </div>
+
+                <div class="text-xs font-mono text-slate-600 dark:text-slate-300">
+                  Portion: <strong class="text-slate-900 dark:text-white">{{this.portionGrams}} {{this.servingUnit}}</strong> &bull;
+                  {{this.calories}} kcal &bull; {{this.proteinGrams}}g P &bull; {{this.carbsGrams}}g C &bull; {{this.fatGrams}}g F
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <form method="POST" action="/diet/plans/{{../../plan.id}}/items/{{this.id}}/toggle">
+                  <input type="hidden" name="_csrf" value="{{../../../csrfToken}}">
+                  <button
+                    type="submit"
+                    class="min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-bold border transition-colors {{#if this.isCompleted}}bg-emerald-700 text-white border-emerald-700 hover:bg-emerald-800{{else}}border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-emerald-600{{/if}}"
+                  >
+                    {{#if this.isCompleted}}Completed{{else}}Mark eaten{{/if}}
+                  </button>
+                </form>
+
+                <a
+                  href="/diet/plans/{{../../plan.id}}/items/{{this.id}}/swap"
+                  class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  Swap meal
+                </a>
+              </div>
+            </div>
+          {{/each}}
+        </div>
+      </section>
+    {{/each}}
+  </div>
+
+  <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+    Informational nutrition plan only — not medical advice. Discontinue and consult a healthcare professional if any food triggers symptoms or allergies.
+  </div>
+</div>
