@@ -1619,3 +1619,11 @@
 - Added `maxSaturatedFatPerServing` & `minFiberPerServing` to `PreferenceProfile`, `UpdatePreferenceProfileDto`, `ConflictEvaluatorService`, `PreferenceService`, and `profile.hbs`.
 - Built zero-DB `CompatibilityCheckerService` + unit tests verifying dual-basis (`per_serving` vs `per_100g`) nutrition comparisons, explicit `Unknown` marking on missing metrics, `unknown_not_safe` handling for unverified ingredients, and `auditDietaryTagConsistency()` cross-checking declared `dietaryTags`.
 - Added `GET /personal/compatibility` (`PreferenceController` + `compatibility.hbs`), dossier audit panel on `FoodCatalogController` + `detail.hbs`, consumer navigation shortcuts, and SQL migration `database/migrations/20261206_f18_compatibility_targets.sql`.
+
+---
+
+### Entry 075 | 2026-12-06 23:41:00 +06:00 | Feature F17: Better-Fit Food Recommendations
+
+**What**: Implemented Feature F17 (`personal-food` & `food-catalog` Areas):
+- Built pure zero-DB `RecommendationEngine` and DB orchestrator `RecommendationService` + collocated unit tests enforcing strict same-category filtering, profile conflict exclusion, higher-score ranking, and transparent explanations.
+- Exposed paginated `GET /personal/recommendations` (`PreferenceController` + `recommendations.hbs`) and top-3 same-category alternatives on `FoodCatalogController` + `detail.hbs`.

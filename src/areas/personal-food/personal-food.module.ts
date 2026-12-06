@@ -15,6 +15,8 @@ import { WatchlistController } from './controllers/watchlist.controller';
 import { ConflictEvaluatorService } from './services/conflict-evaluator.service';
 import { MetabolicCalculatorService } from './services/metabolic-calculator.service';
 import { CompatibilityCheckerService } from './services/compatibility-checker.service';
+import { RecommendationEngine } from './services/recommendation.engine';
+import { RecommendationService } from './services/recommendation.service';
 import { WatchAlertEngine } from './services/watch-alert.engine';
 import { WeeklyDigestEngine } from './services/weekly-digest.engine';
 import { WatchlistService } from './services/watchlist.service';
@@ -41,6 +43,8 @@ import { OneSignalPushService } from './services/onesignal-push.service';
     ConflictEvaluatorService,
     MetabolicCalculatorService,
     CompatibilityCheckerService,
+    RecommendationEngine,
+    RecommendationService,
     WatchAlertEngine,
     WeeklyDigestEngine,
     WatchlistService,
@@ -53,6 +57,8 @@ import { OneSignalPushService } from './services/onesignal-push.service';
     ConflictEvaluatorService,
     MetabolicCalculatorService,
     CompatibilityCheckerService,
+    RecommendationEngine,
+    RecommendationService,
     WatchAlertEngine,
     WeeklyDigestEngine,
     WatchlistService,
