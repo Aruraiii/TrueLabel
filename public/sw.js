@@ -14,6 +14,7 @@ const STATIC_ASSETS = [
 
 const PRIVATE_PREFIXES = [
   '/personal',
+  '/diet',
   '/dashboard',
   '/admin',
   '/community/reports',

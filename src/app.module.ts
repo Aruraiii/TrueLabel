@@ -31,6 +31,10 @@ import { Notification } from './areas/personal-food/models/notification.entity';
 import { FoodSafetyDocument } from './areas/food-safety/models/food-safety-document.entity';
 import { ManufacturerLicence } from './areas/food-safety/models/manufacturer-licence.entity';
 import { FoodRule } from './areas/admin/models/food-rule.entity';
+import { DietModule } from './areas/diet/diet.module';
+import { DietTemplate } from './areas/diet/models/diet-template.entity';
+import { DietPlan } from './areas/diet/models/diet-plan.entity';
+import { DietPlanItem } from './areas/diet/models/diet-plan-item.entity';
 
 @Module({
   imports: [
@@ -59,6 +63,9 @@ import { FoodRule } from './areas/admin/models/food-rule.entity';
       FoodReport,
       ReportEvidence,
       FoodRule,
+      DietTemplate,
+      DietPlan,
+      DietPlanItem,
     ]),
     SupabaseModule,
     IdentityModule,
@@ -68,6 +75,7 @@ import { FoodRule } from './areas/admin/models/food-rule.entity';
     CommunityModule,
     AdminModule,
     HomeModule,
+    DietModule,
   ],
   providers: [
     SeedService,

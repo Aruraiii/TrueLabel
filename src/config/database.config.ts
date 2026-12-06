@@ -16,6 +16,9 @@ import { FoodReview } from '../areas/community/models/food-review.entity';
 import { FoodReport } from '../areas/community/models/food-report.entity';
 import { ReportEvidence } from '../areas/community/models/report-evidence.entity';
 import { FoodRule } from '../areas/admin/models/food-rule.entity';
+import { DietTemplate } from '../areas/diet/models/diet-template.entity';
+import { DietPlan } from '../areas/diet/models/diet-plan.entity';
+import { DietPlanItem } from '../areas/diet/models/diet-plan-item.entity';
 
 dotenv.config();
 
@@ -36,6 +39,9 @@ const ALL_ENTITIES = [
   FoodReport,
   ReportEvidence,
   FoodRule,
+  DietTemplate,
+  DietPlan,
+  DietPlanItem,
 ];
 
 export const getDatabaseConfig = (): TypeOrmModuleOptions => {

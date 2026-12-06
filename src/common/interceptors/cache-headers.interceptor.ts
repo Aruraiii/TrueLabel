@@ -9,6 +9,7 @@ import { Request, Response } from 'express';
 
 const PRIVATE_PATH_PREFIXES = [
   '/personal',
+  '/diet',
   '/dashboard',
   '/admin',
   '/community/reports',
