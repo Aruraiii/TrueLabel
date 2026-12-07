@@ -478,29 +478,19 @@
                 Inspect lot
               </a>
               {{#if (or (eq ../user.role 'inspector') (eq ../user.role 'admin'))}}
-                <details class="w-full pt-1">
-                  <summary class="min-h-[44px] inline-flex items-center cursor-pointer text-xs font-semibold text-amber-800 dark:text-amber-300">
-                    Update inspector flag
-                  </summary>
-                  <form action="/safety/batches/{{this.id}}/flag" method="POST" class="mt-2 space-y-2.5 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
-                    <input type="hidden" name="_csrf" value="{{../csrfToken}}">
-                    <select name="flaggedStatus" class="min-h-[44px] w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600">
-                      <option value="active" {{#if (eq this.flaggedStatus 'active')}}selected{{/if}}>Active (clear flag)</option>
-                      <option value="suspicious" {{#if (eq this.flaggedStatus 'suspicious')}}selected{{/if}}>Suspicious (under review)</option>
-                      <option value="recalled" {{#if (eq this.flaggedStatus 'recalled')}}selected{{/if}}>Recalled (do not consume)</option>
-                    </select>
-                    <input
-                      type="text"
-                      name="flagReason"
-                      value="{{this.flagReason}}"
-                      placeholder="Reason (required for suspicious or recalled)"
-                      class="min-h-[44px] w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600"
-                    />
-                    <button type="submit" class="min-h-[44px] w-full px-3 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 text-xs font-bold">
-                      Save flag status
-                    </button>
-                  </form>
-                </details>
+                <button
+                  type="button"
+                  onclick="openBatchFlagModal(this)"
+                  data-batch-id="{{this.id}}"
+                  data-batch-code="{{this.batchCode}}"
+                  data-product-name="{{this.productName}}"
+                  data-product-brand="{{this.productBrand}}"
+                  data-flagged-status="{{this.flaggedStatus}}"
+                  data-flag-reason="{{this.flagReason}}"
+                  class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 text-xs font-semibold text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors"
+                >
+                  Flag batch
+                </button>
               {{/if}}
             </div>
           </article>
@@ -564,33 +554,19 @@
                         Check
                       </a>
                       {{#if (or (eq ../user.role 'inspector') (eq ../user.role 'admin'))}}
-                        <details class="relative inline-block text-left">
-                          <summary class="min-h-[38px] inline-flex items-center px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 text-xs font-semibold text-amber-900 dark:text-amber-300 cursor-pointer list-none">
-                            Flag
-                          </summary>
-                          <div class="absolute right-0 mt-2 w-72 p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl z-30">
-                            <form action="/safety/batches/{{this.id}}/flag" method="POST" class="space-y-3">
-                              <input type="hidden" name="_csrf" value="{{../csrfToken}}">
-                              <div class="text-xs font-bold text-slate-900 dark:text-white">
-                                Set standing for {{this.batchCode}}
-                              </div>
-                              <select name="flaggedStatus" class="min-h-[40px] w-full text-xs px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700">
-                                <option value="active" {{#if (eq this.flaggedStatus 'active')}}selected{{/if}}>Active (clear flag)</option>
-                                <option value="suspicious" {{#if (eq this.flaggedStatus 'suspicious')}}selected{{/if}}>Suspicious (under investigation)</option>
-                                <option value="recalled" {{#if (eq this.flaggedStatus 'recalled')}}selected{{/if}}>Recalled (do not consume)</option>
-                              </select>
-                              <textarea
-                                name="flagReason"
-                                rows="2"
-                                placeholder="Reason (required for suspicious or recalled)"
-                                class="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700"
-                              >{{this.flagReason}}</textarea>
-                              <button type="submit" class="min-h-[40px] w-full px-3 py-1.5 rounded-lg bg-slate-950 dark:bg-emerald-700 text-white text-xs font-bold">
-                                Save flag status
-                              </button>
-                            </form>
-                          </div>
-                        </details>
+                        <button
+                          type="button"
+                          onclick="openBatchFlagModal(this)"
+                          data-batch-id="{{this.id}}"
+                          data-batch-code="{{this.batchCode}}"
+                          data-product-name="{{this.productName}}"
+                          data-product-brand="{{this.productBrand}}"
+                          data-flagged-status="{{this.flaggedStatus}}"
+                          data-flag-reason="{{this.flagReason}}"
+                          class="min-h-[40px] inline-flex items-center px-3.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 text-xs font-semibold text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors"
+                        >
+                          Flag
+                        </button>
                       {{/if}}
                     </div>
                   </td>
@@ -625,3 +601,183 @@
   </aside>
 
 </div>
+
+{{#if (or (eq user.role 'inspector') (eq user.role 'admin'))}}
+  <!-- Unobstructed Inspector Batch Flag Modal (positioned outside content stack to prevent table clipping) -->
+  <div
+    id="batchFlagModal"
+    class="hidden fixed inset-0 z-[100] !m-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="batchFlagModalTitle"
+  >
+    <div
+      class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl animate-fadeIn"
+      onclick="event.stopPropagation()"
+    >
+      <!-- Modal Header -->
+      <div class="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4">
+        <div class="min-w-0">
+          <h2 id="batchFlagModalTitle" class="text-lg font-display font-bold text-slate-950 dark:text-white">
+            Set standing for <span id="batchFlagModalCode" class="font-mono"></span>
+          </h2>
+          <p id="batchFlagModalProduct" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate"></p>
+        </div>
+        <button
+          type="button"
+          onclick="closeBatchFlagModal()"
+          aria-label="Close modal"
+          class="min-h-[44px] min-w-[44px] -mr-2 -mt-1 flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Form -->
+      <form id="batchFlagModalForm" method="POST" action="" class="p-5 sm:p-6 space-y-5">
+        <input type="hidden" name="_csrf" value="{{csrfToken}}">
+
+        <!-- Standing Radio Cards -->
+        <fieldset class="space-y-2.5">
+          <legend class="text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1">
+            Inspector safety standing
+          </legend>
+
+          <label class="min-h-[52px] flex items-start gap-3 p-3.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-emerald-600 dark:hover:border-emerald-500 cursor-pointer transition-colors has-[:checked]:border-emerald-700 has-[:checked]:bg-emerald-50/70 dark:has-[:checked]:bg-emerald-950/40">
+            <input type="radio" name="flaggedStatus" value="active" class="mt-1 text-emerald-700 focus:ring-emerald-600" onchange="syncBatchFlagReasonRequirement()">
+            <div class="text-xs">
+              <div class="font-bold text-slate-950 dark:text-white">Active (clear flag)</div>
+              <div class="text-slate-600 dark:text-slate-400 mt-0.5">Clears any recall or suspicion notice so normal expiry checks apply.</div>
+            </div>
+          </label>
+
+          <label class="min-h-[52px] flex items-start gap-3 p-3.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-amber-500 dark:hover:border-amber-500 cursor-pointer transition-colors has-[:checked]:border-amber-600 has-[:checked]:bg-amber-50/70 dark:has-[:checked]:bg-amber-950/40">
+            <input type="radio" name="flaggedStatus" value="suspicious" class="mt-1 text-amber-600 focus:ring-amber-500" onchange="syncBatchFlagReasonRequirement()">
+            <div class="text-xs">
+              <div class="font-bold text-slate-950 dark:text-white">Suspicious (under investigation)</div>
+              <div class="text-slate-600 dark:text-slate-400 mt-0.5">Warns consumers of reported defects, tampering, or pending laboratory checks.</div>
+            </div>
+          </label>
+
+          <label class="min-h-[52px] flex items-start gap-3 p-3.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-rose-600 dark:hover:border-rose-500 cursor-pointer transition-colors has-[:checked]:border-rose-700 has-[:checked]:bg-rose-50/70 dark:has-[:checked]:bg-rose-950/40">
+            <input type="radio" name="flaggedStatus" value="recalled" class="mt-1 text-rose-700 focus:ring-rose-600" onchange="syncBatchFlagReasonRequirement()">
+            <div class="text-xs">
+              <div class="font-bold text-slate-950 dark:text-white">Recalled (do not consume)</div>
+              <div class="text-slate-600 dark:text-slate-400 mt-0.5">Displays a mandatory stop-use and medical-help notice on every lot check.</div>
+            </div>
+          </label>
+        </fieldset>
+
+        <!-- Audit Reason Textarea -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="batchFlagReasonInput" class="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+              Inspector reason / audit note
+            </label>
+            <span id="batchFlagReasonBadge" class="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+              Required
+            </span>
+          </div>
+          <textarea
+            id="batchFlagReasonInput"
+            name="flagReason"
+            rows="4"
+            maxlength="1000"
+            placeholder="Describe the laboratory finding, contamination hazard, or complaint cluster justifying this standing..."
+            class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:border-emerald-700 focus:outline-none leading-relaxed"
+          ></textarea>
+          <p id="batchFlagReasonHint" class="text-xs text-slate-500 dark:text-slate-400">
+            This reason is shown directly to consumers checking this lot and logged under your inspector account.
+          </p>
+        </div>
+
+        <!-- Modal Footer Actions -->
+        <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-4 border-t border-slate-200 dark:border-slate-800">
+          <button
+            type="button"
+            onclick="closeBatchFlagModal()"
+            class="min-h-[44px] px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="min-h-[44px] px-5 py-2 rounded-lg bg-slate-950 dark:bg-emerald-700 hover:bg-slate-800 dark:hover:bg-emerald-600 text-white text-xs font-bold transition-colors"
+          >
+            Save flag status
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const modal = document.getElementById('batchFlagModal');
+      const form = document.getElementById('batchFlagModalForm');
+      const codeEl = document.getElementById('batchFlagModalCode');
+      const productEl = document.getElementById('batchFlagModalProduct');
+      const reasonInput = document.getElementById('batchFlagReasonInput');
+      const reasonBadge = document.getElementById('batchFlagReasonBadge');
+
+      window.syncBatchFlagReasonRequirement = function () {
+        if (!form || !reasonInput || !reasonBadge) return;
+        const selected = form.querySelector('input[name="flaggedStatus"]:checked');
+        const status = selected ? selected.value : 'active';
+        const isRequired = status === 'suspicious' || status === 'recalled';
+        reasonInput.required = isRequired;
+        reasonBadge.textContent = isRequired ? 'Required' : 'Optional';
+        reasonBadge.className = isRequired
+          ? 'text-[11px] font-semibold text-rose-700 dark:text-rose-400'
+          : 'text-[11px] font-semibold text-slate-500 dark:text-slate-400';
+      };
+
+      window.openBatchFlagModal = function (triggerBtn) {
+        if (!modal || !form || !triggerBtn) return;
+        const batchId = triggerBtn.getAttribute('data-batch-id') || '';
+        const batchCode = triggerBtn.getAttribute('data-batch-code') || '';
+        const productName = triggerBtn.getAttribute('data-product-name') || '';
+        const productBrand = triggerBtn.getAttribute('data-product-brand') || '';
+        const currentStatus = triggerBtn.getAttribute('data-flagged-status') || 'active';
+        const currentReason = triggerBtn.getAttribute('data-flag-reason') || '';
+
+        form.action = '/safety/batches/' + encodeURIComponent(batchId) + '/flag';
+        if (codeEl) codeEl.textContent = batchCode;
+        if (productEl) {
+          productEl.textContent = productBrand ? productBrand + ' — ' + productName : productName;
+        }
+
+        const radio = form.querySelector('input[name="flaggedStatus"][value="' + currentStatus + '"]');
+        if (radio) radio.checked = true;
+        if (reasonInput) reasonInput.value = currentReason;
+
+        window.syncBatchFlagReasonRequirement();
+        modal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        if (reasonInput && (currentStatus === 'suspicious' || currentStatus === 'recalled')) {
+          reasonInput.focus();
+        }
+      };
+
+      window.closeBatchFlagModal = function () {
+        if (!modal) return;
+        modal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+      };
+
+      if (modal) {
+        modal.addEventListener('click', function () {
+          window.closeBatchFlagModal();
+        });
+      }
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+          window.closeBatchFlagModal();
+        }
+      });
+    })();
+  </script>
+{{/if}}
