@@ -1,0 +1,14 @@
+<section class="max-w-2xl mx-auto px-4 py-8">
+  <a href="/community/feed" class="text-emerald-700">Back to community</a><h1 class="text-3xl font-bold my-4">Create a post</h1>
+  <form action="/community/posts?_csrf={{csrfToken}}" method="post" enctype="multipart/form-data" class="border rounded-xl p-5 space-y-4">
+    <input type="hidden" name="_csrf" value="{{csrfToken}}">
+    <label class="block font-bold">Post type<select name="kind" class="block w-full border rounded-lg p-2 bg-transparent"><option value="experience">Food experience</option><option value="question">Ask an expert</option></select></label>
+    <label class="block font-bold">Title<input name="title" required minlength="3" maxlength="150" class="block w-full border rounded-lg p-2 bg-transparent"></label>
+    <label class="block font-bold">Description<textarea name="body" required minlength="10" maxlength="3000" rows="6" class="block w-full border rounded-lg p-2 bg-transparent"></textarea></label>
+    <label class="block font-bold">Related catalog food (optional)<select name="productId" class="block w-full border rounded-lg p-2 bg-transparent"><option value="">None</option>{{#each products}}<option value="{{id}}">{{name}} — {{brand}}</option>{{/each}}</select></label>
+    <label class="block font-bold">Tags (comma separated)<input name="tags" maxlength="300" placeholder="snacks, ingredients" class="block w-full border rounded-lg p-2 bg-transparent"></label>
+    <label class="block font-bold">Photo (optional, JPEG/PNG/WebP, up to 3 MB)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="block w-full text-sm"></label>
+    <p class="text-xs text-slate-500">Posts and attached photos are public. Do not include private details.</p>
+    <button class="bg-emerald-700 text-white font-bold px-5 py-2 rounded-lg">Publish post</button>
+  </form>
+</section>
