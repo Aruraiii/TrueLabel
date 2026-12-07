@@ -1,0 +1,22 @@
+<section class="max-w-4xl mx-auto px-4 py-8 space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div><p class="text-xs font-bold text-emerald-600 uppercase">Community &amp; trust</p><h1 class="text-3xl font-extrabold">Community</h1><p class="text-slate-500 mt-1">Share food experiences and ask questions.</p></div>
+    {{#if (eq user.role 'consumer')}}<a class="px-4 py-2 rounded-lg bg-emerald-700 text-white font-bold" href="/community/posts/new">New post</a>{{/if}}
+    {{#if (eq user.role 'inspector')}}<a class="underline" href="/community/expert-queue">Expert queue</a>{{/if}}
+    {{#if (eq user.role 'admin')}}<a class="underline" href="/community/content-flags">Reported content</a>{{/if}}
+  </div>
+  <nav class="flex gap-3 flex-wrap text-sm font-bold"><a class="border rounded-lg px-4 py-2" href="/community/feed">All posts</a><a class="border rounded-lg px-4 py-2" href="/community/feed?type=experiences">Experiences</a><a class="border rounded-lg px-4 py-2" href="/community/feed?type=questions">Questions</a></nav>
+  {{#each posts}}
+  <article class="border border-slate-200 rounded-xl p-5 space-y-3">
+    <p class="text-xs text-slate-500">{{authorName}} · {{createdAt}} · {{kind}} {{#if resolved}}· Resolved{{/if}}</p>
+    <h2 class="text-xl font-bold"><a href="/community/posts/{{id}}">{{title}}</a></h2>
+    <p class="whitespace-pre-wrap break-words">{{body}}</p>
+    {{#if hasPhoto}}<img class="max-h-64 w-auto rounded-lg object-contain" loading="lazy" src="/community/posts/{{id}}/photo" alt="Photo shared with post">{{/if}}
+    {{#if product}}<a class="text-emerald-700 underline" href="/catalog/product/{{product.id}}">{{product.name}}</a>{{/if}}
+    <div class="flex gap-2 flex-wrap">{{#each tags}}<span class="text-xs rounded-full border px-2 py-1">#{{this}}</span>{{/each}}</div>
+    <a class="font-bold text-emerald-700" href="/community/posts/{{id}}">View discussion</a>
+  </article>
+  {{else}}<p class="border rounded-xl p-6 text-slate-500">No posts yet. Start a conversation.</p>{{/each}}
+  <div class="flex justify-between">{{#if previous}}<a href="/community/feed?type={{filter}}&amp;page={{previous}}">Previous</a>{{/if}}{{#if next}}<a href="/community/feed?type={{filter}}&amp;page={{next}}">Next</a>{{/if}}</div>
+  <p class="text-xs text-slate-500">Community experiences are not verified safety assessments or medical advice and do not affect the food quality score.</p>
+</section>
