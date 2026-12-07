@@ -1,0 +1,232 @@
+<!-- Feature F12 & N5: Admin Community Content Moderation Queue -->
+<div class="max-w-7xl mx-auto space-y-6 pb-12">
+
+  <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+    <a
+      href="/community/feed"
+      class="min-h-[44px] inline-flex items-center text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+    >
+      Back to community discussions
+    </a>
+    <a
+      href="/dashboard"
+      class="min-h-[44px] inline-flex items-center text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white underline"
+    >
+      Return to admin console
+    </a>
+  </div>
+
+  <!-- Moderation Header -->
+  <header class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="space-y-1.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+          F12 moderation queue
+        </span>
+        <span class="text-xs font-mono font-tabular text-slate-500 dark:text-slate-400">
+          {{counts.pending}} pending
+        </span>
+      </div>
+      <h1 class="font-display text-2xl sm:text-3xl font-extrabold text-slate-950 dark:text-white tracking-tight">
+        Reported community content
+      </h1>
+      <p class="text-sm text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
+        Inspect flagged posts and replies, hide unsafe or off-topic content from public feeds, restore reviewed items, or dismiss false flags.
+      </p>
+    </div>
+
+    <!-- Status Filter Tabs -->
+    <nav aria-label="Flag status filter" class="flex flex-wrap items-center gap-2 shrink-0">
+      <a
+        href="/community/content-flags?status=pending"
+        class="min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold border transition-colors {{#if (eq selectedStatus 'pending')}}bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 border-slate-900 dark:border-slate-100{{else}}bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700{{/if}}"
+      >
+        <span>Pending</span>
+        <span class="font-mono text-[11px] opacity-80">{{counts.pending}}</span>
+      </a>
+      <a
+        href="/community/content-flags?status=resolved"
+        class="min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold border transition-colors {{#if (eq selectedStatus 'resolved')}}bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 border-slate-900 dark:border-slate-100{{else}}bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700{{/if}}"
+      >
+        <span>Resolved</span>
+        <span class="font-mono text-[11px] opacity-80">{{counts.resolved}}</span>
+      </a>
+      <a
+        href="/community/content-flags?status=dismissed"
+        class="min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold border transition-colors {{#if (eq selectedStatus 'dismissed')}}bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 border-slate-900 dark:border-slate-100{{else}}bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700{{/if}}"
+      >
+        <span>Dismissed</span>
+        <span class="font-mono text-[11px] opacity-80">{{counts.dismissed}}</span>
+      </a>
+      <a
+        href="/community/content-flags?status=all"
+        class="min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold border transition-colors {{#if (eq selectedStatus 'all')}}bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 border-slate-900 dark:border-slate-100{{else}}bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700{{/if}}"
+      >
+        <span>All</span>
+        <span class="font-mono text-[11px] opacity-80">{{counts.all}}</span>
+      </a>
+    </nav>
+  </header>
+
+  {{#if flags.length}}
+    <!-- Desktop Moderation Table -->
+    <div class="hidden lg:block bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 font-semibold">
+            <tr>
+              <th class="px-5 py-3.5">Flag &amp; reporter</th>
+              <th class="px-5 py-3.5">Target content</th>
+              <th class="px-5 py-3.5">Report reason</th>
+              <th class="px-5 py-3.5">Visibility</th>
+              <th class="px-5 py-3.5 text-right">Moderation decision</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800 align-top">
+            {{#each flags}}
+              <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                <td class="px-5 py-4 whitespace-nowrap">
+                  <div class="font-mono font-bold text-slate-900 dark:text-slate-100">#{{id}}</div>
+                  <div class="text-slate-500 dark:text-slate-400 mt-0.5">{{createdAt}}</div>
+                  <div class="text-slate-600 dark:text-slate-300 mt-0.5">By {{reporterName}}</div>
+                </td>
+                <td class="px-5 py-4 max-w-md space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold">
+                      {{#if isComment}}Reply #{{commentKey}}{{else}}Post #{{postId}}{{/if}}
+                    </span>
+                    <a href="/community/posts/{{postId}}" class="font-bold text-slate-950 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400">
+                      {{postTitle}}
+                    </a>
+                  </div>
+                  <p class="text-slate-600 dark:text-slate-300 leading-relaxed">{{targetExcerpt}}</p>
+                </td>
+                <td class="px-5 py-4 max-w-sm">
+                  <p class="text-slate-800 dark:text-slate-200 leading-relaxed">{{reason}}</p>
+                </td>
+                <td class="px-5 py-4 whitespace-nowrap">
+                  {{#if isHidden}}
+                    <span class="px-2.5 py-0.5 rounded-full font-semibold bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                      Hidden
+                    </span>
+                  {{else}}
+                    <span class="px-2.5 py-0.5 rounded-full font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      Visible
+                    </span>
+                  {{/if}}
+                </td>
+                <td class="px-5 py-4 text-right whitespace-nowrap">
+                  <div class="inline-flex flex-wrap items-center justify-end gap-2">
+                    {{#if isHidden}}
+                      <form method="POST" action="/community/content-flags/{{id}}/moderate?status={{../selectedStatus}}">
+                        <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+                        <input type="hidden" name="action" value="restore">
+                        <button class="min-h-[44px] px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold transition-colors">
+                          Restore
+                        </button>
+                      </form>
+                    {{else}}
+                      <form method="POST" action="/community/content-flags/{{id}}/moderate?status={{../selectedStatus}}">
+                        <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+                        <input type="hidden" name="action" value="hide">
+                        <button class="min-h-[44px] px-3.5 py-2 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-bold transition-colors">
+                          Hide content
+                        </button>
+                      </form>
+                    {{/if}}
+                    {{#if isPending}}
+                      <form method="POST" action="/community/content-flags/{{id}}/moderate?status={{../selectedStatus}}">
+                        <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+                        <input type="hidden" name="action" value="dismiss">
+                        <button class="min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold transition-colors">
+                          Dismiss
+                        </button>
+                      </form>
+                    {{/if}}
+                  </div>
+                </td>
+              </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Mobile & Tablet Stacked Moderation Cards -->
+    <div class="lg:hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
+      {{#each flags}}
+        <article class="p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-mono font-bold text-slate-900 dark:text-slate-100">
+              Flag #{{id}} ({{#if isComment}}Reply #{{commentKey}}{{else}}Post #{{postId}}{{/if}})
+            </span>
+            {{#if isHidden}}
+              <span class="px-2.5 py-0.5 rounded-full font-semibold bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                Hidden
+              </span>
+            {{else}}
+              <span class="px-2.5 py-0.5 rounded-full font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                Visible
+              </span>
+            {{/if}}
+          </div>
+          <div>
+            <a href="/community/posts/{{postId}}" class="font-bold text-sm text-slate-950 dark:text-white hover:underline">
+              {{postTitle}}
+            </a>
+            <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">{{targetExcerpt}}</p>
+          </div>
+          <div class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 text-xs space-y-1">
+            <div class="font-semibold text-slate-700 dark:text-slate-300">Reported by {{reporterName}} on {{createdAt}}</div>
+            <p class="text-slate-800 dark:text-slate-200">{{reason}}</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            {{#if isHidden}}
+              <form method="POST" action="/community/content-flags/{{id}}/moderate?status={{../selectedStatus}}" class="flex-1">
+                <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+                <input type="hidden" name="action" value="restore">
+                <button class="min-h-[44px] w-full px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">
+                  Restore
+                </button>
+              </form>
+            {{else}}
+              <form method="POST" action="/community/content-flags/{{id}}/moderate?status={{../selectedStatus}}" class="flex-1">
+                <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+                <input type="hidden" name="action" value="hide">
+                <button class="min-h-[44px] w-full px-3.5 py-2 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold">
+                  Hide content
+                </button>
+              </form>
+            {{/if}}
+            {{#if isPending}}
+              <form method="POST" action="/community/content-flags/{{id}}/moderate?status={{../selectedStatus}}" class="flex-1">
+                <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+                <input type="hidden" name="action" value="dismiss">
+                <button class="min-h-[44px] w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold">
+                  Dismiss
+                </button>
+              </form>
+            {{/if}}
+          </div>
+        </article>
+      {{/each}}
+    </div>
+
+    {{> _pagination}}
+  {{else}}
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center space-y-3">
+      <h2 class="font-display text-lg font-bold text-slate-950 dark:text-white">
+        No flags in this queue
+      </h2>
+      <p class="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto">
+        No community content flags match the "{{selectedStatus}}" filter.
+      </p>
+      <a
+        href="/community/feed"
+        class="min-h-[44px] inline-flex items-center px-4 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 text-xs font-bold"
+      >
+        View community feed
+      </a>
+    </div>
+  {{/if}}
+</div>

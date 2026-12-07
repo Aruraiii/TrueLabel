@@ -204,18 +204,52 @@ export class AuthExceptionFilter implements ExceptionFilter {
         };
       }
 
-      // 4. Consumer reports & reviews
-      if (rawPath.startsWith('/community/reports') || rawPath.startsWith('/community/reviews')) {
+      // 4. Consumer reports, reviews, and community posting
+      if (
+        rawPath.startsWith('/community/reports') ||
+        rawPath.startsWith('/community/reviews') ||
+        rawPath.startsWith('/community/posts/new')
+      ) {
         return {
           title: 'Access Forbidden — TrueLabel',
           heading: 'This feature is for consumer accounts',
           message:
-            'Writing product reviews and filing consumer safety reports is available when signed in with a Consumer account.',
+            'Writing product reviews, filing consumer safety reports, and publishing community posts is available when signed in with a Consumer account.',
           hint: null,
           currentRoleLabel,
           requiredRolesLabel,
-          primaryAction: { label: 'Explore food catalog', href: '/catalog' },
+          primaryAction: { label: 'Explore community feed', href: '/community/feed' },
           secondaryAction: defaultPrimary,
+          user,
+        };
+      }
+
+      if (rawPath.startsWith('/community/expert-queue')) {
+        return {
+          title: 'Access Forbidden — TrueLabel',
+          heading: 'This queue is for safety inspectors',
+          message:
+            'Answering pending community questions in the expert queue is reserved for verified Food-Safety Inspectors.',
+          hint: null,
+          currentRoleLabel,
+          requiredRolesLabel,
+          primaryAction: { label: 'Browse community feed', href: '/community/feed' },
+          secondaryAction: defaultPrimary,
+          user,
+        };
+      }
+
+      if (rawPath.startsWith('/community/content-flags')) {
+        return {
+          title: 'Access Forbidden — TrueLabel',
+          heading: 'Moderation queue is for administrators',
+          message:
+            'Reviewing reported community posts and comments is reserved for platform Administrators.',
+          hint: null,
+          currentRoleLabel,
+          requiredRolesLabel,
+          primaryAction: defaultPrimary,
+          secondaryAction: { label: 'Browse community feed', href: '/community/feed' },
           user,
         };
       }

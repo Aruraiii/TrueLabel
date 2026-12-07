@@ -1,0 +1,296 @@
+<!-- Feature N5: Reddit-Style Cascading Community Thread Detail -->
+<div class="max-w-6xl mx-auto space-y-6 pb-12">
+
+  <!-- Return Navigation -->
+  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+    <a
+      href="/community/feed"
+      class="min-h-[44px] inline-flex items-center text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+    >
+      Back to community forum
+    </a>
+    {{#if post.product}}
+      <a
+        href="/catalog/product/{{post.product.id}}"
+        class="min-h-[44px] inline-flex items-center text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white underline"
+      >
+        Inspect {{post.product.name}} dossier
+      </a>
+    {{/if}}
+  </div>
+
+  <!-- Asymmetric Two-Column Discussion Layout -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- Left Column: Original Post + Cascading Comment Tree (8 cols) -->
+    <div class="lg:col-span-8 space-y-6">
+
+      <!-- Primary Post Dossier with Left Vote Rail -->
+      <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden flex">
+
+        <!-- Left Vote Column -->
+        <div class="w-14 sm:w-16 shrink-0 bg-slate-50/80 dark:bg-slate-950/60 border-r border-slate-100 dark:border-slate-800 flex flex-col items-center py-5 px-1 gap-1.5">
+          {{#if (eq user.role 'consumer')}}
+            <form method="post" action="/community/posts/{{post.id}}/reaction" class="flex flex-col items-center">
+              <input type="hidden" name="_csrf" value="{{csrfToken}}">
+              <button
+                name="action"
+                value="{{#if liked}}remove{{else}}add{{/if}}"
+                aria-label="{{#if liked}}Unlike post{{else}}Like post{{/if}}"
+                class="min-h-[44px] min-w-[44px] flex flex-col items-center justify-center rounded-lg transition-colors {{#if liked}}text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60{{else}}text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-emerald-700 dark:hover:text-emerald-400{{/if}}"
+              >
+                <svg class="w-5 h-5" fill="{{#if liked}}currentColor{{else}}none{{/if}}" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 15l7-7 7 7"/></svg>
+                <span class="font-mono font-tabular text-xs font-bold">{{reactionCount}}</span>
+              </button>
+            </form>
+          {{else}}
+            <div class="min-h-[44px] min-w-[44px] flex flex-col items-center justify-center text-slate-600 dark:text-slate-300">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
+              <span class="font-mono font-tabular text-xs font-bold">{{reactionCount}}</span>
+            </div>
+          {{/if}}
+          <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+            {{#if isSingleLike}}1 like{{else}}{{reactionCount}} likes{{/if}}
+          </span>
+        </div>
+
+        <!-- Post Content -->
+        <div class="flex-1 min-w-0 p-5 sm:p-7 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              {{#if post.question}}
+                <span class="px-2.5 py-0.5 rounded-full font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                  Question
+                </span>
+              {{else}}
+                <span class="px-2.5 py-0.5 rounded-full font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                  Experience
+                </span>
+              {{/if}}
+              {{#if post.resolved}}
+                <span class="px-2.5 py-0.5 rounded-full font-semibold bg-emerald-700 text-white">
+                  Resolved
+                </span>
+              {{/if}}
+              <span class="text-slate-500 dark:text-slate-400">
+                Posted by <strong class="text-slate-900 dark:text-slate-100">{{post.authorName}}</strong>
+              </span>
+            </div>
+            <time class="text-xs font-mono font-tabular text-slate-500 dark:text-slate-400">
+              {{post.createdAt}}
+            </time>
+          </div>
+
+          <h1 class="font-display text-2xl sm:text-3xl font-extrabold text-slate-950 dark:text-white tracking-tight leading-tight max-w-[72ch]">
+            {{post.title}}
+          </h1>
+
+          <p class="text-sm sm:text-base text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words leading-relaxed max-w-[72ch]">{{post.body}}</p>
+
+          {{#if post.hasPhoto}}
+            <figure class="pt-1">
+              <img
+                src="/community/posts/{{post.id}}/photo"
+                alt="Shared photo for {{post.title}}"
+                class="rounded-lg max-h-[28rem] w-auto object-contain border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+              >
+            </figure>
+          {{/if}}
+
+          {{#if post.tags.length}}
+            <div class="flex flex-wrap gap-2 pt-1">
+              {{#each post.tags}}
+                <a
+                  href="/community/feed?tag={{urlEncode this}}"
+                  class="text-xs px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-emerald-600 dark:hover:border-emerald-500 transition-colors"
+                >
+                  #{{this}}
+                </a>
+              {{/each}}
+            </div>
+          {{/if}}
+
+          <!-- Post Action Bar -->
+          <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+              {{#if (eq user.role 'consumer')}}
+                <form method="post" action="/community/posts/{{post.id}}/reaction">
+                  <input type="hidden" name="_csrf" value="{{csrfToken}}">
+                  <button
+                    name="action"
+                    value="{{#if liked}}remove{{else}}add{{/if}}"
+                    class="min-h-[44px] px-4 py-2 rounded-lg border text-xs font-bold transition-colors {{#if liked}}bg-emerald-50 dark:bg-emerald-950/50 border-emerald-600 text-emerald-800 dark:text-emerald-300{{else}}bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800{{/if}}"
+                  >
+                    {{#if liked}}Unlike{{else}}Like{{/if}}
+                  </button>
+                </form>
+              {{/if}}
+              {{#if canResolve}}
+                <form method="post" action="/community/posts/{{post.id}}/resolve">
+                  <input type="hidden" name="_csrf" value="{{csrfToken}}">
+                  <button class="min-h-[44px] px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors">
+                    Mark resolved
+                  </button>
+                </form>
+              {{/if}}
+            </div>
+
+            {{#if canDeletePost}}
+              <form method="post" action="/community/posts/{{post.id}}/delete">
+                <input type="hidden" name="_csrf" value="{{csrfToken}}">
+                <button class="min-h-[44px] px-3.5 py-2 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold transition-colors">
+                  Remove post
+                </button>
+              </form>
+            {{/if}}
+          </div>
+
+          {{#if user}}
+            <details class="text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
+              <summary class="min-h-[44px] inline-flex items-center cursor-pointer font-semibold text-slate-600 dark:text-slate-400 hover:text-rose-700 dark:hover:text-rose-400">
+                Report post for moderation
+              </summary>
+              <form method="post" action="/community/posts/{{post.id}}/flag" class="flex flex-col sm:flex-row gap-2.5 mt-2">
+                <input type="hidden" name="_csrf" value="{{csrfToken}}">
+                <label for="flag-post-reason" class="sr-only">Reason for reporting this post</label>
+                <input
+                  id="flag-post-reason"
+                  name="reason"
+                  required
+                  minlength="5"
+                  maxlength="500"
+                  placeholder="Explain why moderators should review this post (min 5 characters)"
+                  class="min-h-[44px] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex-1"
+                >
+                <button class="min-h-[44px] px-4 py-2 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 font-bold hover:bg-rose-100 dark:hover:bg-rose-950/70 transition-colors shrink-0">
+                  Submit report
+                </button>
+              </form>
+            </details>
+          {{/if}}
+        </div>
+      </article>
+
+      <!-- Top-Level Reply Composer -->
+      {{#if canReply}}
+        <form method="post" action="/community/posts/{{post.id}}/comments" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+          <input type="hidden" name="_csrf" value="{{csrfToken}}">
+          <label for="reply-body" class="block text-sm font-bold text-slate-950 dark:text-white">
+            Add to the discussion
+          </label>
+          <textarea
+            id="reply-body"
+            name="body"
+            rows="3"
+            required
+            maxlength="1500"
+            placeholder="Share practical context, ingredient observations, or guidance"
+            class="block w-full border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          ></textarea>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <span class="text-xs text-slate-500 dark:text-slate-400">Click Reply on any comment below to branch a nested sub-thread</span>
+            <button class="min-h-[44px] px-5 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors">
+              Post reply
+            </button>
+          </div>
+        </form>
+      {{else}}
+        <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 text-xs text-slate-600 dark:text-slate-400 flex flex-wrap items-center justify-between gap-3">
+          <span>Sign in with a Consumer or Inspector account to reply or branch threads.</span>
+          {{#unless user}}
+            <a href="/auth/login" class="min-h-[44px] inline-flex items-center px-4 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 font-bold">
+              Sign in
+            </a>
+          {{/unless}}
+        </div>
+      {{/if}}
+
+      <!-- Cascading Comment Thread Tree -->
+      <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div class="flex items-center gap-2.5">
+            <h2 class="font-display text-lg font-bold text-slate-950 dark:text-white">
+              Discussion threads
+            </h2>
+            <span class="text-xs font-mono font-tabular px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+              {{commentCount}} {{#if (eq commentCount 1)}}reply{{else}}replies{{/if}}
+            </span>
+          </div>
+
+          <!-- Comment Thread Sort -->
+          <nav aria-label="Sort discussion threads" class="flex flex-wrap items-center gap-1.5 text-xs">
+            <a
+              href="/community/posts/{{post.id}}?sort=experts"
+              class="min-h-[36px] inline-flex items-center px-3 py-1 rounded-md font-semibold {{#if (eq commentSort 'experts')}}bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800{{else}}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800{{/if}}"
+            >
+              Experts first
+            </a>
+            <a
+              href="/community/posts/{{post.id}}?sort=newest"
+              class="min-h-[36px] inline-flex items-center px-3 py-1 rounded-md font-semibold {{#if (eq commentSort 'newest')}}bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800{{else}}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800{{/if}}"
+            >
+              Newest
+            </a>
+            <a
+              href="/community/posts/{{post.id}}?sort=oldest"
+              class="min-h-[36px] inline-flex items-center px-3 py-1 rounded-md font-semibold {{#if (eq commentSort 'oldest')}}bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800{{else}}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800{{/if}}"
+            >
+              Chronological
+            </a>
+          </nav>
+        </div>
+
+        {{#if commentTree.length}}
+          <div class="divide-y divide-slate-100 dark:divide-slate-800 space-y-4">
+            {{#each commentTree}}
+              <div class="pt-4 first:pt-0">
+                {{> _comment_node}}
+              </div>
+            {{/each}}
+          </div>
+        {{else}}
+          <p class="text-sm text-slate-600 dark:text-slate-400 py-2">
+            No replies yet. {{#if post.question}}Verified food-safety inspectors and consumers can reply above.{{else}}Start the conversation above.{{/if}}
+          </p>
+        {{/if}}
+      </section>
+    </div>
+
+    <!-- Right Rail: Linked Food & Safety Context (4 cols) -->
+    <aside class="lg:col-span-4 space-y-4">
+      {{#if post.product}}
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+          <h2 class="font-display text-sm font-bold text-slate-950 dark:text-white">
+            Linked catalog food
+          </h2>
+          <div class="text-sm font-bold text-slate-900 dark:text-slate-100">{{post.product.name}}</div>
+          {{#if post.product.brand}}
+            <div class="text-xs text-slate-500 dark:text-slate-400">Brand: {{post.product.brand}}</div>
+          {{/if}}
+          <div class="flex flex-col gap-2 pt-1 text-xs font-semibold">
+            <a
+              href="/catalog/product/{{post.product.id}}"
+              class="min-h-[44px] inline-flex items-center justify-center px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-white transition-colors"
+            >
+              Open product dossier
+            </a>
+            <a
+              href="/community/feed?productId={{post.product.id}}"
+              class="min-h-[44px] inline-flex items-center justify-center px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            >
+              More discussions on this food
+            </a>
+          </div>
+        </div>
+      {{/if}}
+
+      <div class="bg-slate-50 dark:bg-slate-900/70 border-l-4 border-slate-400 dark:border-slate-600 rounded-r-xl p-4 text-xs text-slate-700 dark:text-slate-300 leading-relaxed space-y-1.5">
+        <strong class="block text-slate-900 dark:text-white">Informational notice</strong>
+        <p>
+          Community experiences and expert replies are informational only, do not affect the Food Quality Score, and do not replace medical advice or laboratory testing.
+        </p>
+      </div>
+    </aside>
+
+  </div>
+</div>

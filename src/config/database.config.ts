@@ -20,6 +20,8 @@ import { DietTemplate } from '../areas/diet/models/diet-template.entity';
 import { DietPlan } from '../areas/diet/models/diet-plan.entity';
 import { DietPlanItem } from '../areas/diet/models/diet-plan-item.entity';
 
+import { CommunityPost, PostComment, PostReaction, CommunityContentFlag } from '../areas/community/models/community-post.entity';
+
 dotenv.config();
 
 const ALL_ENTITIES = [
@@ -38,6 +40,7 @@ const ALL_ENTITIES = [
   FoodReview,
   FoodReport,
   ReportEvidence,
+  CommunityPost, PostComment, PostReaction, CommunityContentFlag,
   FoodRule,
   DietTemplate,
   DietPlan,

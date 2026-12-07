@@ -1,0 +1,31 @@
+name: N5 Community checks
+on:
+  push:
+    branches: [N5-community-portal]
+  pull_request:
+    paths:
+      - 'src/areas/community/**'
+      - 'test/n5-community.e2e-spec.ts'
+      - 'database/migrations/*n5*'
+      - '.github/workflows/n5-community-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NODE_ENV: test
+      DB_TYPE: sqljs
+      DB_DATABASE: ':memory:'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test -- --runInBand --testPathPattern=areas/community
+      - run: npm run test:e2e -- --runInBand n5-community

@@ -1683,3 +1683,41 @@
   - `./node_modules/.bin/tsc --noEmit` & `npm run build` passed.
   - `npm test`: **51/51 test suites passed, 432/432 unit tests passed**.
   - `DB_TYPE=sqljs npm run test:e2e -- test/catalog.e2e-spec.ts`: **16/16 E2E tests passed**.
+
+
+---
+
+### Entry 080 | 2026-12-07 19:15:00 +06:00 | Feature N5 Community Portal Audit, Backend Hardening & Anti-AI-Slop Frontend Redesign
+
+**What**: Audited the PR #38 N5 Community Portal against `TrueLabel_Project_Proposal.md` and `PROJECT_RULES.md`, then resolved backend, validation, query, F12 moderation, and frontend design defects:
+1. **Backend DTOs, Query Optimization & F12 Moderation (`community-post.dto.ts`, `community.service.ts`, `community.controller.ts`, `app.module.ts`, `auth-exception.filter.ts`)**:
+   - Added `class-validator` DTOs (`CreatePostDto`, `CreateCommentDto`, `ReactPostDto`, `FlagContentDto`, `ModerateContentDto`) wired with `ValidationPipe({ transform: true, whitelist: true })`, preserving `formData` on `post-form.hbs` validation errors and surfacing inline query-banner feedback (`?created=1`, `?reported=1`, `?commented=1`, `?resolved=1`).
+   - Replaced unconstrained entity hydration in `CommunityService` with explicit safe column projections (never selecting `passwordHash` or `email`), standardized `PaginatedResult` pagination across `feed()`, `expertQueue()`, and `moderationQueue()`, single-pass SQL `GROUP BY` counts (`loadKindCounts`, `loadEngagementForPosts`), and search/tag/productId filtering.
+   - Added author/admin post & reply removal (`deletePost`, `deleteComment`), hydrated flag target previews, and F12 moderation actions (`POST /community/content-flags/:flagId/moderate` supporting `hide`, `restore`, `dismiss`).
+   - Registered N5 entities in `src/app.module.ts` and added tailored 403 guidance in `src/common/filters/auth-exception.filter.ts`.
+2. **Frontend Redesign & Cross-Area Links (`feed.hbs`, `post-detail.hbs`, `post-form.hbs`, `expert-queue.hbs`, `content-flags.hbs`, `navbar.hbs`, `detail.hbs`, `inspector.hbs`, `admin.hbs`)**:
+   - Eliminated AI-slop patterns (all-caps eyebrow labels, middle-dot metadata strings, `WORD — fragment` select options, unstyled boxes) in favor of TrueLabel's `Bricolage Grotesque` + `Plus Jakarta Sans` + `Geist Mono` editorial ledger and regulatory docket layouts.
+   - Added full `dark:` theme parity, `>=44px` mobile touch targets, responsive desktop tables / mobile stacked cards, standardized `_pagination` partial integration, singular/plural `1 like` grammar fix, and navigation/dashboard/product-detail links.
+3. **Tests (`community.controller.spec.ts`, `community.service.spec.ts`, `n5-community.e2e-spec.ts`)**:
+   - Added `CommunityController` unit suite and expanded `CommunityService` + E2E integration tests covering search, pagination, expert replies, resolution, and F12 hide/restore moderation.
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit` & `npm run build` passed.
+  - `DB_TYPE=sqljs NODE_ENV=test npm test -- --runInBand`: **53/53 test suites passed, 456/456 unit tests passed**.
+  - `DB_TYPE=sqljs NODE_ENV=test npm run test:e2e -- --runInBand test/n5-community.e2e-spec.ts`: **1/1 test suite passed, 1/1 E2E test passed**.
+
+
+---
+
+### Entry 081 | 2026-12-07 19:23:00 +06:00 | Searchable Food Picker & Reddit-Style Cascading Community Portal (N5)
+
+**What**:
+1. **Scalable Searchable Food Combobox (`post-form.hbs`, `public/js/truelabel-food-picker.js`, `community.controller.ts`, `community.service.ts`)**:
+   - Replaced the bounded `<select>` dropdown on `GET /community/posts/new` with a declarative `[data-food-picker]` live search combobox backed by `GET /community/products/search` (`searchFormProducts()` SQL `LIKE` query with `LIMIT 1..20`).
+2. **Reddit-Style Cascading Community Portal (`community-post.entity.ts`, `comment-tree.helper.ts`, `_comment_node.hbs`, `feed.hbs`, `post-detail.hbs`, `20261207_n5_community.sql`)**:
+   - Added `parentCommentId` to `PostComment` and `community_comments` (and migrated to Supabase PostgreSQL via `ADD COLUMN IF NOT EXISTS` + `idx_community_comments_parent`).
+   - Implemented pure `buildCommentTree()` (`comment-tree.helper.ts`) with nested branch indentation (capped at depth 5), descendant counts, `experts` / `newest` / `oldest` thread sorting, and recursive `_comment_node.hbs` partial with native `<details open>` thread collapse and inline nested reply forms.
+   - Upgraded `feed.hbs` with a left upvote rail (supporting inline consumer voting with safe `returnTo` redirect back to `/community/...`), `New` / `Top` / `Unanswered` sort tabs, and a feed topic tags sidebar.
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit` & `npm run build` passed.
+  - `DB_TYPE=sqljs NODE_ENV=test npm test -- --runInBand`: **54/54 test suites passed, 463/463 unit tests passed**.
+  - `DB_TYPE=sqljs NODE_ENV=test npm run test:e2e -- --runInBand test/n5-community.e2e-spec.ts`: **1/1 test suite passed, 1/1 E2E test passed**.
