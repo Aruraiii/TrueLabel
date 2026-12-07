@@ -251,6 +251,20 @@
                 </a>
               {{/if}}
 
+              {{#if (eq user.role "inspector")}}
+                <a href="/community/expert-queue" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium text-emerald-900">
+                  <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                  Expert Question Queue
+                </a>
+              {{/if}}
+
+              {{#if (eq user.role "admin")}}
+                <a href="/community/content-flags" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-semibold text-rose-900">
+                  <span class="w-2 h-2 rounded-full bg-rose-600"></span>
+                  Community Content Flags
+                </a>
+              {{/if}}
+
               {{#if (or (eq user.role "inspector") (eq user.role "admin"))}}
                 <a href="/safety/documents?status=pending" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium text-amber-900">
                   <span class="w-2 h-2 rounded-full bg-amber-600"></span>
@@ -389,7 +403,10 @@
         <span>Home</span>
         <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
       </a>
-      <a href="/community/feed" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-emerald-50 flex items-center justify-between {{#if (eq activeNav 'community')}}text-emerald-700 font-extrabold{{/if}}">Community</a>
+      <a href="/community/feed" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-emerald-50 flex items-center justify-between {{#if (eq activeNav 'community')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">
+        <span>Community</span>
+        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+      </a>
       <a href="/catalog" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 flex items-center justify-between {{#if (eq activeNav 'catalog')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">
         <span>Food Catalog</span>
         <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
@@ -486,6 +503,13 @@
           </span>
           <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
         </a>
+        <a href="/community/expert-queue" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 flex items-center justify-between {{#if (eq activeNav 'community')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">
+          <span class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+            Expert Question Queue
+          </span>
+          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </a>
         <a href="/safety/licence/verify" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 flex items-center justify-between {{#if (eq activeNav 'verify')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">
           <span>Verify Licence</span>
           <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
@@ -505,6 +529,13 @@
           <span class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-rose-500"></span>
             Complaint Queue
+          </span>
+          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </a>
+        <a href="/community/content-flags" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 flex items-center justify-between {{#if (eq activeNav 'community')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">
+          <span class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-rose-600"></span>
+            Community Content Flags
           </span>
           <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
         </a>

@@ -2,6 +2,7 @@ import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToOne, Jo
 import { User } from '../../identity/models/user.entity';
 import { FoodProduct } from '../../food-catalog/models/food-product.entity';
 
+// Feature N5: Community Portal & Expert Q&A Entities
 @Entity('community_posts')
 export class CommunityPost {
   @PrimaryGeneratedColumn() id: number;
@@ -29,6 +30,9 @@ export class PostComment {
   @Index() @Column() postId: number;
   @ManyToOne(() => CommunityPost, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'postId' }) post: CommunityPost;
+  @Index() @Column({ type: 'int', nullable: true }) parentCommentId: number | null;
+  @ManyToOne(() => PostComment, { nullable: true, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'parentCommentId' }) parentComment: PostComment | null;
   @Column() userId: number;
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'userId' }) author: User;

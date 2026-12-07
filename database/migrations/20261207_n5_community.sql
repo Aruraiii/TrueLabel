@@ -18,12 +18,15 @@ CREATE INDEX IF NOT EXISTS idx_community_posts_visibility ON community_posts(vis
 CREATE TABLE IF NOT EXISTS community_comments (
   id SERIAL PRIMARY KEY,
   "postId" INTEGER NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
+  "parentCommentId" INTEGER NULL REFERENCES community_comments(id) ON DELETE CASCADE,
   "userId" INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   body TEXT NOT NULL,
   visibility VARCHAR(20) NOT NULL DEFAULT 'visible' CHECK (visibility IN ('visible','hidden')),
   "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+ALTER TABLE community_comments ADD COLUMN IF NOT EXISTS "parentCommentId" INTEGER NULL REFERENCES community_comments(id) ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS idx_community_comments_post ON community_comments("postId");
+CREATE INDEX IF NOT EXISTS idx_community_comments_parent ON community_comments("parentCommentId");
 CREATE TABLE IF NOT EXISTS community_reactions (
   id SERIAL PRIMARY KEY,
   "postId" INTEGER NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
