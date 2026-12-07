@@ -109,15 +109,15 @@
           </a>
 
         {{else}}
-          {{!-- Guest (not logged in): Safety Docs, Verify Licence, About --}}
+          {{!-- Guest (not logged in): Safety Docs, Batch Check, Verify Licence --}}
           <a href="/safety/documents" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'documents')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
             Safety Docs
           </a>
+          <a href="/safety/batches" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'batches')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
+            Batch Check
+          </a>
           <a href="/safety/licence/verify" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'verify')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
             Verify Licence
-          </a>
-          <a href="/about" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'about')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
-            About
           </a>
         {{/if}}
       </nav>
@@ -208,6 +208,10 @@
                   <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
                   Scan &amp; Check History
                 </a>
+                <a href="/safety/batches" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                  Batch &amp; Expiry Checker
+                </a>
                 <a href="/personal/notifications" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
                   <span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>
                   Change Alerts &amp; Digest
@@ -227,6 +231,10 @@
                   <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
                   Verify Manufacturer Licence
                 </a>
+                <a href="/safety/batches" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
+                  <span class="w-1.5 h-1.5 rounded-full bg-teal-600"></span>
+                  Batch &amp; Expiry Ledger
+                </a>
               {{/if}}
 
               {{#if (or (eq user.role "manufacturer") (eq user.role "admin"))}}
@@ -237,6 +245,10 @@
                 <a href="/safety/documents/upload" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
                   <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
                   Upload Compliance Certificate
+                </a>
+                <a href="/safety/batches/register" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
+                  <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+                  Register Production Batch
                 </a>
               {{/if}}
 
@@ -420,6 +432,10 @@
       </a>
       <a href="/catalog/compare" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 flex items-center justify-between {{#if (eq activeNav 'compare')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">
         <span>Compare Foods</span>
+        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+      </a>
+      <a href="/safety/batches" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 flex items-center justify-between {{#if (eq activeNav 'batches')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">
+        <span>Batch &amp; Expiry Checker</span>
         <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
       </a>
 

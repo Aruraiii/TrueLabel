@@ -9,6 +9,7 @@ import { NutritionFact } from '../areas/food-catalog/models/nutrition-fact.entit
 import { PreferenceProfile } from '../areas/personal-food/models/preference-profile.entity';
 import { FoodSafetyDocument } from '../areas/food-safety/models/food-safety-document.entity';
 import { ManufacturerLicence } from '../areas/food-safety/models/manufacturer-licence.entity';
+import { FoodBatch } from '../areas/food-safety/models/food-batch.entity';
 import { FoodReview } from '../areas/community/models/food-review.entity';
 import { FoodReport } from '../areas/community/models/food-report.entity';
 import { FoodRule } from '../areas/admin/models/food-rule.entity';
@@ -23,6 +24,7 @@ import {
   SEED_BANNED_PRODUCTS,
   SEED_MANUFACTURER_LICENCES,
   SEED_SAFETY_DOCUMENTS,
+  SEED_FOOD_BATCHES,
   SEED_REVIEWS,
   SEED_REPORTS,
   SEED_FOOD_RULES,
@@ -60,6 +62,9 @@ export class SeedService {
     @InjectRepository(DietTemplate)
     private readonly dietTemplateRepo?: Repository<DietTemplate>,
     @Optional()
+    @InjectRepository(FoodBatch)
+    private readonly batchRepo?: Repository<FoodBatch>,
+    @Optional()
     private readonly catalogService?: CatalogService,
     @Optional()
     private readonly ingredientAnalyzer?: IngredientAnalyzerService,
@@ -80,6 +85,7 @@ export class SeedService {
     await this.seedPreferences();
     await this.seedManufacturerLicences();
     await this.seedFoodSafetyDocuments();
+    await this.seedFoodBatches();
     await this.seedCommunityReviewsAndReports();
     await this.seedDietTemplates();
     if (this.foodScoreService) {
@@ -517,6 +523,81 @@ export class SeedService {
       }
     }
     this.logger.log(`Synchronized ${SEED_SAFETY_DOCUMENTS.length} food safety compliance documents.`);
+  }
+
+  /**
+   * Seed curated food batches (Feature F07) idempotently by batchCode.
+   */
+  private async seedFoodBatches(): Promise<void> {
+    if (!this.batchRepo) {
+      return;
+    }
+
+    const inspectors = await this.userRepo.find({
+      where: { role: 'inspector' },
+      select: ['id', 'name'],
+    });
+    const defaultInspector = inspectors[0];
+
+    for (const def of SEED_FOOD_BATCHES) {
+      const product = await this.productRepo.findOne({
+        where: { barcode: def.productBarcode },
+        select: ['id', 'name', 'brand', 'barcode', 'manufacturerId'],
+      });
+      if (!product) continue;
+
+      const normalizedCode = def.batchCode.trim().toUpperCase();
+      const existing = await this.batchRepo.findOne({
+        where: { batchCode: normalizedCode },
+      });
+
+      const isFlagged = def.flaggedStatus !== 'active';
+      const flaggedById = isFlagged && defaultInspector ? defaultInspector.id : null;
+      const flaggedByName = isFlagged ? (def.flaggedByName || defaultInspector?.name || null) : null;
+      const flaggedAt = isFlagged ? new Date('2026-11-20T10:00:00.000Z') : null;
+
+      if (!existing) {
+        await this.batchRepo.save(
+          this.batchRepo.create({
+            batchCode: normalizedCode,
+            productId: product.id,
+            manufacturerId: product.manufacturerId,
+            productName: product.name,
+            productBrand: product.brand || null,
+            productBarcode: product.barcode,
+            manufacturingDate: def.manufacturingDate,
+            expiryDate: def.expiryDate,
+            flaggedStatus: def.flaggedStatus,
+            flagReason: def.flagReason || null,
+            flaggedById,
+            flaggedByName,
+            flaggedAt,
+            facilityLocation: def.facilityLocation || null,
+            quantityUnits: def.quantityUnits ?? null,
+            notes: def.notes || null,
+          }),
+        );
+      } else {
+        existing.productId = product.id;
+        existing.manufacturerId = product.manufacturerId;
+        existing.productName = product.name;
+        existing.productBrand = product.brand || null;
+        existing.productBarcode = product.barcode;
+        existing.manufacturingDate = def.manufacturingDate;
+        existing.expiryDate = def.expiryDate;
+        existing.flaggedStatus = def.flaggedStatus;
+        existing.flagReason = def.flagReason || null;
+        existing.flaggedById = flaggedById;
+        existing.flaggedByName = flaggedByName;
+        existing.flaggedAt = flaggedAt;
+        existing.facilityLocation = def.facilityLocation || null;
+        existing.quantityUnits = def.quantityUnits ?? null;
+        existing.notes = def.notes || null;
+        await this.batchRepo.save(existing);
+      }
+    }
+
+    this.logger.log(`Synchronized ${SEED_FOOD_BATCHES.length} F07 food batches.`);
   }
 
   /**

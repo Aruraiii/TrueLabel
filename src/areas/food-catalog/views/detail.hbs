@@ -188,6 +188,12 @@
       >
         Compare in {{product.category}}
       </a>
+      <a
+        href="/safety/batches?productBarcode={{urlEncode product.barcode}}&productId={{product.id}}"
+        class="min-h-[44px] inline-flex items-center text-xs font-semibold px-3.5 py-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-emerald-600 transition-colors"
+      >
+        Check batch &amp; expiry
+      </a>
       {{#if (eq user.role 'consumer')}}
         <form method="POST" action="/personal/watchlist/toggle" class="inline" data-optimistic-watch>
           <input type="hidden" name="_csrf" value="{{csrfToken}}">

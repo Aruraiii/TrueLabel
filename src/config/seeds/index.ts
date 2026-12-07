@@ -6,6 +6,7 @@ export * from './products.seed';
 export { SEED_PRODUCTS, SEED_PRODUCTS as SEED_FOOD_PRODUCTS } from './products.seed';
 export * from './banned-products.seed';
 export * from './safety-registry.seed';
+export * from './batches.seed';
 export * from './community.seed';
 export * from './food-rules.seed';
 export * from './diet-templates.seed';

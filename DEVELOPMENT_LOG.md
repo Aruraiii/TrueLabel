@@ -1721,3 +1721,27 @@
   - `./node_modules/.bin/tsc --noEmit` & `npm run build` passed.
   - `DB_TYPE=sqljs NODE_ENV=test npm test -- --runInBand`: **54/54 test suites passed, 463/463 unit tests passed**.
   - `DB_TYPE=sqljs NODE_ENV=test npm run test:e2e -- --runInBand test/n5-community.e2e-spec.ts`: **1/1 test suite passed, 1/1 E2E test passed**.
+
+
+---
+
+### Entry 082 | 2026-12-07 19:58:00 +06:00 | Feature F07: Batch, Manufacturing Date, and Expiry Checker
+
+**What**: Implemented **Feature F07 (Batch, Manufacturing Date, and Expiry Checker)** on dedicated feature branch `F07` inside the `food-safety` MVC Area, adhering to `PROJECT_RULES.md`, `GIT_WORKFLOW_GUIDE.md`, and the `frontend-design` skill:
+1. **Data Model, DTOs & SQL Migration (`food-batch.entity.ts`, `dto/`, `database/migrations/20261207_f07_food_batches.sql`)**:
+   - Created `FoodBatch` entity (`food_batches` table) capturing unique normalized `batchCode`, `productId` (lazy `@ManyToOne` without eager cascades), `manufacturerId`, denormalized product metadata, `manufacturingDate`, `expiryDate`, `flaggedStatus` (`active` | `recalled` | `suspicious`), audit metadata (`flagReason`, `flaggedById`, `flaggedByName`, `flaggedAt`), `facilityLocation`, and `quantityUnits`.
+   - Created `CheckBatchDto`, `CreateFoodBatchDto`, `UpdateBatchFlagDto`, and `QueryBatchesDto` with strict `class-validator` and `class-transformer` rules.
+   - Added idempotent PostgreSQL migration `database/migrations/20261207_f07_food_batches.sql` with covering indexes on `batchCode`, `productId`, `manufacturerId`, `productBarcode`, `flaggedStatus`, and `expiryDate`.
+2. **SRP Service Decomposition & Query Optimization (`batch-evaluator.engine.ts`, `batch.service.ts`)**:
+   - Extracted pure, zero-DB domain engine `BatchEvaluatorEngine` implementing strict calendar date parsing (`parseStrictIsoDate` rejecting silent JS rollover such as `2026-02-30`), date range validation (rejecting future manufacturing dates and expiry-before-manufacturing dates), shelf-life timeline math, all 5 F07 verdicts (`valid`, `expired`, `recalled`, `suspicious`, `cannot_confirm`), printed-date/barcode tamper mismatch detection, complaint cluster escalation, and `ScanResultStatus` mapping.
+   - Implemented `BatchService` orchestrator using explicit column projections (`BATCH_LIST_SELECT`), database-level pagination (`getManyAndCount` with `skip`/`take`), single-pass SQL `GROUP BY` status counters (`getStatistics()`), parallel `Promise.all` lookups, manufacturer ownership checks, duplicate batch-code rejection (`ConflictException`), mandatory inspector flag reasons, and automatic `ScanHistoryService.recordScan()` persistence (`checkType: 'batch_check'`) for authenticated users.
+3. **Thin Controller & Cross-Area Integration (`batch.controller.ts`, `food-safety.module.ts`, `app.module.ts`, `database.config.ts`, `seed.service.ts`, `batches.seed.ts`)**:
+   - Implemented `BatchController` (`GET /safety/batches`, `POST /safety/batches/check`, `GET/POST /safety/batches/register` guarded by `@Roles('manufacturer', 'admin')`, `POST /safety/batches/:id/flag` guarded by `@Roles('inspector', 'admin')`).
+   - Added 12 curated demo batches in `src/config/seeds/batches.seed.ts` covering valid, near-expiry, expired, suspicious (including `BATCH-FRT-2026-09` linked to the PRAN Frooto 3-report cluster), and recalled lots.
+   - Integrated navigation shortcuts in `navbar.hbs` and a direct "Check batch & expiry" action button on `src/areas/food-catalog/views/detail.hbs`.
+4. **Frontend Design & Mobile-First Views (`check-batch.hbs`, `register-batch.hbs`)**:
+   - Built an asymmetric 7/5 Lot Verification Workbench + high-contrast Inspection Verdict Dossier with proportional Shelf-Life Timeline bar, structured verification signals, medical-help safety callout for recalled batches, mobile-first `>=44px` touch targets, stacked mobile ledger cards (`<768px`) / desktop tabular docket (`md+`), full dark mode parity, `_pagination` partial, CSRF tokens on all POST forms, and statutory food safety disclaimer.
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit` & `npm run build` (`build:css` + `nest build`): Exit code 0.
+  - `npx jest src/areas/food-safety/`: **5/5 suites passed, 70/70 tests passed** (41 new F07 unit tests across `batch-evaluator.engine.spec.ts`, `batch.service.spec.ts`, and `batch.controller.spec.ts`).
+  - `npm test`: **57/57 test suites passed, 504/504 unit tests passed (100% green)**.

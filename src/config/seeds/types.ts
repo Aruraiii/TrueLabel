@@ -94,3 +94,16 @@ export interface SeedReportDefinition {
   description: string;
   status: 'pending' | 'investigating' | 'resolved' | 'dismissed';
 }
+
+export interface SeedBatchDefinition {
+  batchCode: string;
+  productBarcode: string;
+  manufacturingDate: string;
+  expiryDate: string;
+  flaggedStatus: 'active' | 'recalled' | 'suspicious';
+  flagReason?: string | null;
+  flaggedByName?: string | null;
+  facilityLocation?: string;
+  quantityUnits?: number;
+  notes?: string;
+}
