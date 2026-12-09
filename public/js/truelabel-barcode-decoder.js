@@ -89,21 +89,42 @@
   // Reusable TypedArray scratch buffers to avoid GC pressure on low-config devices
   var workBuf = {
     len: 0,
+    runCap: 0,
     lum: null,
-    prefix: null,
-    thresholds: null,
+    sharpLum: null,
+    mins: null,
+    maxs: null,
+    contrasts: null,
+    gMin: null,
+    hMin: null,
+    gMax: null,
+    hMax: null,
     runs: null,
+    revRuns: null,
     barFlags: null,
+    revBars: null,
   };
 
   function ensureWorkBuffers(len) {
-    if (workBuf.len < len) {
-      workBuf.len = len;
-      workBuf.lum = new Float32Array(len);
-      workBuf.prefix = new Float32Array(len + 1);
-      workBuf.thresholds = new Float32Array(len);
-      workBuf.runs = new Int32Array(len);
-      workBuf.barFlags = new Uint8Array(len);
+    var neededRuns = Math.max(len + 4, 64);
+    if (workBuf.len < len || workBuf.runCap < neededRuns) {
+      workBuf.len = Math.max(workBuf.len, len);
+      workBuf.runCap = Math.max(workBuf.runCap, neededRuns);
+      var l = workBuf.len;
+      var rc = workBuf.runCap;
+      workBuf.lum = new Float32Array(l);
+      workBuf.sharpLum = new Float32Array(l);
+      workBuf.mins = new Float32Array(l);
+      workBuf.maxs = new Float32Array(l);
+      workBuf.contrasts = new Float32Array(l);
+      workBuf.gMin = new Float32Array(l);
+      workBuf.hMin = new Float32Array(l);
+      workBuf.gMax = new Float32Array(l);
+      workBuf.hMax = new Float32Array(l);
+      workBuf.runs = new Float32Array(rc);
+      workBuf.revRuns = new Float32Array(rc);
+      workBuf.barFlags = new Uint8Array(rc);
+      workBuf.revBars = new Uint8Array(rc);
     }
     return workBuf;
   }
@@ -125,12 +146,13 @@
     return (10 - (sum % 10)) % 10 === checkDigit;
   }
 
-  function detectFormat(digits) {
-    if (!digits) return 'NUMERIC';
-    if (digits.length === 13) return 'EAN-13';
-    if (digits.length === 12) return 'UPC-A';
-    if (digits.length === 8) return 'EAN-8';
-    if (digits.length === 14) return 'GTIN-14';
+  function detectFormat(code) {
+    if (!code) return 'NUMERIC';
+    if (!/^\d+$/.test(code)) return 'CODE-128';
+    if (code.length === 13) return 'EAN-13';
+    if (code.length === 12) return 'UPC-A';
+    if (code.length === 8) return 'EAN-8';
+    if (code.length === 14) return 'GTIN-14';
     return 'NUMERIC';
   }
 
@@ -254,7 +276,7 @@
   // --- Pure-JS 1D Scanline Decoder ---
 
   function hasQuietZones(runs, barFlags, runCount, startBarIdx, endBarIdx, modWidth) {
-    var minQuiet = Math.max(3, modWidth * 3.5);
+    var minQuiet = Math.max(2.5, modWidth * 3.0);
     if (startBarIdx <= 0) return false;
     if (barFlags[startBarIdx - 1] || runs[startBarIdx - 1] < minQuiet) {
       return false;
@@ -515,7 +537,7 @@
   }
 
   function decodeCode128Runs(runs, barFlags, runCount, startOffset) {
-    if (startOffset + 31 > runCount) return null;
+    if (startOffset + 25 > runCount) return null;
     if (startOffset <= 0 || barFlags[startOffset - 1]) return null;
 
     // Match Start A (103), Start B (104), or Start C (105)
@@ -524,7 +546,7 @@
     var dC = patternDistance(runs, startOffset, CODE128_RUNS[105], 11);
 
     var startSym = -1;
-    var bestStartErr = 0.31;
+    var bestStartErr = 0.28;
     var startTotal = 0;
     var candidatesStart = [
       { sym: 104, dist: dB },
@@ -542,8 +564,9 @@
     if (startSym === -1) return null;
 
     var curModWidth = startTotal / 11;
-    // Enforce left quiet zone BEFORE decoding payload symbols (huge CPU savings + stops interior noise)
-    if (runs[startOffset - 1] < Math.max(3, curModWidth * 3.5)) {
+    if (curModWidth < 0.72) return null;
+    // Enforce left quiet zone BEFORE decoding payload symbols
+    if (runs[startOffset - 1] < Math.max(2.5, curModWidth * 3.0)) {
       return null;
     }
 
@@ -552,15 +575,15 @@
     var errSum = bestStartErr;
     var foundStop = false;
 
-    while (pos + 7 <= runCount && syms.length < 40) {
-      if (syms.length >= 4) {
+    while (pos + 7 <= runCount && syms.length < 48) {
+      if (syms.length >= 2) {
         var dStop = patternDistance(runs, pos, CODE128_RUNS[106], 13);
         var stopModWidth = dStop.total / 13;
         if (
-          dStop.avgErr <= 0.29 &&
+          dStop.avgErr <= 0.28 &&
           dStop.maxErr <= 0.13 &&
-          stopModWidth > curModWidth * 0.55 &&
-          stopModWidth < curModWidth * 1.8 &&
+          stopModWidth > curModWidth * 0.62 &&
+          stopModWidth < curModWidth * 1.55 &&
           hasQuietZones(runs, barFlags, runCount, startOffset, pos + 6, curModWidth)
         ) {
           var candidateCheckSym = syms[syms.length - 1];
@@ -583,24 +606,45 @@
       pos += 6;
     }
 
-    if (!foundStop || syms.length < 4) return null;
+    if (!foundStop || syms.length < 2) return null;
     var dataSyms = syms.slice(0, syms.length - 1);
 
     var mode = startSym === 105 ? 'C' : startSym === 103 ? 'A' : 'B';
+    var shiftOnce = false;
     var out = '';
     for (var k = 0; k < dataSyms.length; k++) {
       var val = dataSyms[k];
-      if (val === 99 && mode !== 'C') {
-        mode = 'C';
-      } else if (val === 100 && mode !== 'B') {
-        mode = 'B';
+      if (val === 102) {
+        continue;
       } else if (val === 101 && mode !== 'A') {
         mode = 'A';
+        continue;
+      } else if (val === 100 && mode !== 'B') {
+        mode = 'B';
+        continue;
+      } else if (val === 99 && mode !== 'C') {
+        mode = 'C';
+        continue;
+      } else if (val === 98 && (mode === 'A' || mode === 'B')) {
+        shiftOnce = true;
+        continue;
       } else if (val >= 103) {
-        // Control symbol
-      } else if (mode === 'C') {
+        continue;
+      }
+
+      var activeMode = mode;
+      if (shiftOnce) {
+        activeMode = mode === 'A' ? 'B' : 'A';
+        shiftOnce = false;
+      }
+
+      if (activeMode === 'C') {
         if (val >= 0 && val <= 99) {
           out += val < 10 ? '0' + String(val) : String(val);
+        }
+      } else if (activeMode === 'A') {
+        if (val >= 0 && val <= 63) {
+          out += String.fromCharCode(val + 32);
         }
       } else {
         if (val >= 0 && val <= 94) {
@@ -610,7 +654,9 @@
     }
 
     var clean = out.trim();
-    if (!/^\d{6,20}$/.test(clean)) return null;
+    if (clean.length < 4 || clean.length > 48 || !/^[\x20-\x7E]+$/.test(clean)) {
+      return null;
+    }
     return {
       barcode: clean,
       format: 'CODE-128',
@@ -619,107 +665,202 @@
     };
   }
 
-  function extractRunsIntoBuffers(lumRow, len, thresholds, invert, runs, barFlags) {
-    var count = 0;
-    var curIsBar = invert ? (lumRow[0] > thresholds[0] ? 1 : 0) : (lumRow[0] < thresholds[0] ? 1 : 0);
-    var curLen = 1;
-    for (var i = 1; i < len; i++) {
-      var isBar = invert ? (lumRow[i] > thresholds[i] ? 1 : 0) : (lumRow[i] < thresholds[i] ? 1 : 0);
-      if (isBar === curIsBar) {
-        curLen++;
-      } else {
-        runs[count] = curLen;
-        barFlags[count] = curIsBar;
-        count++;
-        curIsBar = isBar;
-        curLen = 1;
+  /**
+   * Van Herk O(N) exact sliding [localMin, localMax] envelope into reusable work buffers.
+   */
+  function computeLocalEnvelopeInto(lumRow, len, buf) {
+    var minG = 255;
+    var maxG = 0;
+    for (var i = 0; i < len; i++) {
+      var v = lumRow[i];
+      if (v < minG) minG = v;
+      if (v > maxG) maxG = v;
+    }
+    if (maxG - minG < 18) return -1;
+
+    var radius = Math.max(10, Math.min(36, Math.floor(len / 28)));
+    var K = radius * 2 + 1;
+    if (K > len) {
+      radius = Math.max(2, Math.floor((len - 1) / 3));
+      K = radius * 2 + 1;
+    }
+
+    var gMin = buf.gMin;
+    var hMin = buf.hMin;
+    var gMax = buf.gMax;
+    var hMax = buf.hMax;
+
+    for (var bStart = 0; bStart < len; bStart += K) {
+      var bEnd = Math.min(len - 1, bStart + K - 1);
+      gMin[bStart] = lumRow[bStart];
+      gMax[bStart] = lumRow[bStart];
+      for (var p = bStart + 1; p <= bEnd; p++) {
+        gMin[p] = lumRow[p] < gMin[p - 1] ? lumRow[p] : gMin[p - 1];
+        gMax[p] = lumRow[p] > gMax[p - 1] ? lumRow[p] : gMax[p - 1];
+      }
+      hMin[bEnd] = lumRow[bEnd];
+      hMax[bEnd] = lumRow[bEnd];
+      for (var q = bEnd - 1; q >= bStart; q--) {
+        hMin[q] = lumRow[q] < hMin[q + 1] ? lumRow[q] : hMin[q + 1];
+        hMax[q] = lumRow[q] > hMax[q + 1] ? lumRow[q] : hMax[q + 1];
       }
     }
-    runs[count] = curLen;
+
+    var mins = buf.mins;
+    var maxs = buf.maxs;
+    var contrasts = buf.contrasts;
+    var lastBlock = Math.floor((len - 1) / K);
+    var firstHC = -1;
+
+    for (var x = 0; x < len; x++) {
+      var left = x - radius;
+      var right = x + radius;
+      var lMin;
+      var lMax;
+
+      if (left <= 0) {
+        var rClamped = right >= len ? len - 1 : right;
+        if (rClamped < K) {
+          lMin = gMin[rClamped];
+          lMax = gMax[rClamped];
+        } else {
+          lMin = hMin[0] < gMin[rClamped] ? hMin[0] : gMin[rClamped];
+          lMax = hMax[0] > gMax[rClamped] ? hMax[0] : gMax[rClamped];
+        }
+      } else if (right >= len - 1) {
+        if (Math.floor(left / K) === lastBlock) {
+          lMin = hMin[left];
+          lMax = hMax[left];
+        } else {
+          lMin = hMin[left] < gMin[len - 1] ? hMin[left] : gMin[len - 1];
+          lMax = hMax[left] > gMax[len - 1] ? hMax[left] : gMax[len - 1];
+        }
+      } else {
+        lMin = hMin[left] < gMin[right] ? hMin[left] : gMin[right];
+        lMax = hMax[left] > gMax[right] ? hMax[left] : gMax[right];
+      }
+
+      var c = lMax - lMin;
+      mins[x] = lMin;
+      maxs[x] = lMax;
+      contrasts[x] = c;
+      if (firstHC === -1 && c >= 16) {
+        firstHC = x;
+      }
+    }
+
+    return firstHC;
+  }
+
+  function extractRunsSubpixelInto(lumRow, len, firstHC, buf, invert, thresholdWeight) {
+    var w = typeof thresholdWeight === 'number' ? thresholdWeight : 0.5;
+    var mins = buf.mins;
+    var maxs = buf.maxs;
+    var contrasts = buf.contrasts;
+    var runs = buf.runs;
+    var barFlags = buf.barFlags;
+    var initThresh = mins[firstHC] + contrasts[firstHC] * w;
+
+    var count = 0;
+    var d0 = invert ? initThresh - lumRow[0] : lumRow[0] - initThresh;
+    var curIsBar = d0 < 0 ? 1 : 0;
+    var prevDiff = d0;
+    var lastEdge = 0;
+
+    for (var i = 1; i < len; i++) {
+      var t = i < firstHC ? initThresh : mins[i] + (maxs[i] - mins[i]) * w;
+      var diff = invert ? t - lumRow[i] : lumRow[i] - t;
+      var hasContrast = i < firstHC || contrasts[i] >= 16;
+
+      if (hasContrast && (diff < 0 ? 1 : 0) !== curIsBar) {
+        var denom = Math.abs(prevDiff) + Math.abs(diff);
+        var frac = denom > 0 ? Math.abs(prevDiff) / denom : 0.5;
+        if (frac < 0) frac = 0;
+        else if (frac > 1) frac = 1;
+        var edge = (i - 1) + frac;
+        var runLen = edge - lastEdge;
+        if (runLen < 0.2) runLen = 0.2;
+        runs[count] = runLen;
+        barFlags[count] = curIsBar;
+        count++;
+        lastEdge = edge;
+        curIsBar = curIsBar ? 0 : 1;
+      }
+      prevDiff = diff;
+    }
+
+    var tailLen = len - lastEdge;
+    if (tailLen < 0.2) tailLen = 0.2;
+    runs[count] = tailLen;
     barFlags[count] = curIsBar;
     count++;
     return count;
   }
 
-  function fillThresholdsFromPrefix(prefix, len, globalMid, localWeight, thresholdsOut) {
-    var lw = localWeight;
-    var gw = 1 - lw;
-    var halfWin = Math.max(16, Math.floor(len / 14));
-    for (var x = 0; x < len; x++) {
-      var a = x - halfWin;
-      if (a < 0) a = 0;
-      var b = x + halfWin + 1;
-      if (b > len) b = len;
-      var localMean = (prefix[b] - prefix[a]) / (b - a);
-      thresholdsOut[x] = localMean * lw + globalMid * gw;
+  function scanRunSequence(runs, barFlags, runCount) {
+    for (var i = 1; i < runCount; i++) {
+      if (!barFlags[i]) continue;
+      if (runs[i - 1] < 2.4 || runs[i - 1] < runs[i] * 1.25) continue;
+      var resEan = decodeEanRuns(runs, barFlags, runCount, i);
+      if (resEan) return resEan;
+      var res128 = decodeCode128Runs(runs, barFlags, runCount, i);
+      if (res128) return res128;
     }
+    return null;
   }
 
-  function tryDecodeWithThresholds(lumRow, len, buf) {
+  function tryDecodeWithEnvelope(lumRow, len, firstHC, buf, thresholdWeight) {
     var runs = buf.runs;
     var barFlags = buf.barFlags;
-    var thresholds = buf.thresholds;
+    var revRuns = buf.revRuns;
+    var revBars = buf.revBars;
 
     for (var pass = 0; pass < 2; pass++) {
       var invert = pass === 1;
-      var runCount = extractRunsIntoBuffers(lumRow, len, thresholds, invert, runs, barFlags);
-      if (runCount < 35) continue;
+      var runCount = extractRunsSubpixelInto(lumRow, len, firstHC, buf, invert, thresholdWeight);
+      if (runCount < 30) continue;
 
-      // Forward scan (left to right): check EAN first (O(1) guard), then Code-128
-      for (var i = 1; i < runCount; i++) {
-        if (!barFlags[i] || runs[i - 1] < 3) continue;
-        var resEan = decodeEanRuns(runs, barFlags, runCount, i);
-        if (resEan) return resEan;
-        var res128 = decodeCode128Runs(runs, barFlags, runCount, i);
-        if (res128) return res128;
-      }
+      var fwd = scanRunSequence(runs, barFlags, runCount);
+      if (fwd) return fwd;
 
-      // Reverse scan in-place (right to left for 180-degree upside-down barcodes)
-      for (var l = 0, r = runCount - 1; l < r; l++, r--) {
-        var tmpR = runs[l];
-        runs[l] = runs[r];
-        runs[r] = tmpR;
-        var tmpB = barFlags[l];
-        barFlags[l] = barFlags[r];
-        barFlags[r] = tmpB;
+      for (var k = 0; k < runCount; k++) {
+        revRuns[k] = runs[runCount - 1 - k];
+        revBars[k] = barFlags[runCount - 1 - k];
       }
-      for (var j = 1; j < runCount; j++) {
-        if (!barFlags[j] || runs[j - 1] < 3) continue;
-        var revEan = decodeEanRuns(runs, barFlags, runCount, j);
-        if (revEan) return revEan;
-        var rev128 = decodeCode128Runs(runs, barFlags, runCount, j);
-        if (rev128) return rev128;
+      var rev = scanRunSequence(revRuns, revBars, runCount);
+      if (rev) return rev;
+    }
+    return null;
+  }
+
+  function sharpenRow1D(lumRow, len, out) {
+    out[0] = lumRow[0];
+    out[len - 1] = lumRow[len - 1];
+    for (var x = 1; x < len - 1; x++) {
+      var v = 1.6 * lumRow[x] - 0.3 * (lumRow[x - 1] + lumRow[x + 1]);
+      out[x] = v < 0 ? 0 : v > 255 ? 255 : v;
+    }
+  }
+
+  function scanRowArrayWithBuf(lumRow, len, buf, trySharpen) {
+    var firstHC = computeLocalEnvelopeInto(lumRow, len, buf);
+    if (firstHC === -1) return null;
+    var hit = tryDecodeWithEnvelope(lumRow, len, firstHC, buf, 0.5);
+    if (hit) return hit;
+
+    if (trySharpen !== false && len >= 40) {
+      sharpenRow1D(lumRow, len, buf.sharpLum);
+      var sharpFirstHC = computeLocalEnvelopeInto(buf.sharpLum, len, buf);
+      if (sharpFirstHC !== -1) {
+        return tryDecodeWithEnvelope(buf.sharpLum, len, sharpFirstHC, buf, 0.5);
       }
     }
     return null;
   }
 
-  function scanRowArrayWithBuf(lumRow, len, buf) {
-    var minL = 255;
-    var maxL = 0;
-    var prefix = buf.prefix;
-    prefix[0] = 0;
-    for (var i = 0; i < len; i++) {
-      var v = lumRow[i];
-      if (v < minL) minL = v;
-      if (v > maxL) maxL = v;
-      prefix[i + 1] = prefix[i] + v;
-    }
-    if (maxL - minL < 18) return null;
-
-    var globalMid = (minL + maxL) * 0.5;
-    fillThresholdsFromPrefix(prefix, len, globalMid, 0.65, buf.thresholds);
-    var hit = tryDecodeWithThresholds(lumRow, len, buf);
-    if (hit) return hit;
-
-    // Fallback for uneven lighting / curved package shadows & glare (reusing prefix!)
-    fillThresholdsFromPrefix(prefix, len, globalMid, 0.86, buf.thresholds);
-    return tryDecodeWithThresholds(lumRow, len, buf);
-  }
-
   function scanRowArray(lumRow, len) {
     var buf = ensureWorkBuffers(len);
-    var hit = scanRowArrayWithBuf(lumRow, len, buf);
+    var hit = scanRowArrayWithBuf(lumRow, len, buf, true);
     if (!hit) return null;
     return {
       barcode: hit.barcode,
@@ -742,31 +883,43 @@
   }
 
   function fillSmoothedHorizontalRow(data, w, h, y, lumOut) {
-    var yPrev = y > 0 ? y - 1 : y;
-    var yNext = y + 1 < h ? y + 1 : y;
-    var base0 = yPrev * w * 4;
-    var base1 = y * w * 4;
-    var base2 = yNext * w * 4;
+    var y0 = y - 2 < 0 ? 0 : y - 2;
+    var y1 = y - 1 < 0 ? 0 : y - 1;
+    var y2 = y;
+    var y3 = y + 1 < h ? y + 1 : h - 1;
+    var y4 = y + 2 < h ? y + 2 : h - 1;
+    var b0 = y0 * w * 4;
+    var b1 = y1 * w * 4;
+    var b2 = y2 * w * 4;
+    var b3 = y3 * w * 4;
+    var b4 = y4 * w * 4;
     for (var x = 0; x < w; x++) {
       var off = x * 4;
       lumOut[x] =
-        (pixelLumWhiteBg(data, base0 + off) +
-          pixelLumWhiteBg(data, base1 + off) +
-          pixelLumWhiteBg(data, base2 + off)) /
-        3;
+        (pixelLumWhiteBg(data, b0 + off) +
+          pixelLumWhiteBg(data, b1 + off) +
+          pixelLumWhiteBg(data, b2 + off) +
+          pixelLumWhiteBg(data, b3 + off) +
+          pixelLumWhiteBg(data, b4 + off)) *
+        0.2;
     }
   }
 
   function fillSmoothedVerticalCol(data, w, h, colX, lumOut) {
-    var xPrev = colX > 0 ? colX - 1 : colX;
-    var xNext = colX + 1 < w ? colX + 1 : colX;
+    var x0 = colX - 2 < 0 ? 0 : colX - 2;
+    var x1 = colX - 1 < 0 ? 0 : colX - 1;
+    var x2 = colX;
+    var x3 = colX + 1 < w ? colX + 1 : w - 1;
+    var x4 = colX + 2 < w ? colX + 2 : w - 1;
     for (var yy = 0; yy < h; yy++) {
       var rowBase = yy * w * 4;
       lumOut[yy] =
-        (pixelLumWhiteBg(data, rowBase + xPrev * 4) +
-          pixelLumWhiteBg(data, rowBase + colX * 4) +
-          pixelLumWhiteBg(data, rowBase + xNext * 4)) /
-        3;
+        (pixelLumWhiteBg(data, rowBase + x0 * 4) +
+          pixelLumWhiteBg(data, rowBase + x1 * 4) +
+          pixelLumWhiteBg(data, rowBase + x2 * 4) +
+          pixelLumWhiteBg(data, rowBase + x3 * 4) +
+          pixelLumWhiteBg(data, rowBase + x4 * 4)) *
+        0.2;
     }
   }
 
@@ -857,7 +1010,7 @@
       var frac = 0.06 + (0.88 * s) / Math.max(1, rowCount - 1);
       var y = Math.min(h - 1, Math.max(0, Math.floor(h * frac)));
       fillSmoothedHorizontalRow(data, w, h, y, lumH);
-      var hit = scanRowArrayWithBuf(lumH, w, buf);
+      var hit = scanRowArrayWithBuf(lumH, w, buf, !fastMode);
       if (hit && recordVote(tracker, hit)) {
         return pickConsensusWinner(tracker, true);
       }
@@ -865,6 +1018,22 @@
 
     var hWinner = pickConsensusWinner(tracker, !fastMode);
     if (hWinner) return hWinner;
+
+    // 1b. If horizontal fast pass missed, run unsharp-deconvolved check on core center rows
+    if (fastMode && w >= 40) {
+      var sharpRows = [0.35, 0.5, 0.65];
+      for (var sr = 0; sr < sharpRows.length; sr++) {
+        var sy = Math.min(h - 1, Math.max(0, Math.floor(h * sharpRows[sr])));
+        fillSmoothedHorizontalRow(data, w, h, sy, lumH);
+        sharpenRow1D(lumH, w, buf.sharpLum);
+        var sHit = scanRowArrayWithBuf(buf.sharpLum, w, buf, false);
+        if (sHit && recordVote(tracker, sHit)) {
+          return pickConsensusWinner(tracker, true);
+        }
+      }
+      var sWinner = pickConsensusWinner(tracker, true);
+      if (sWinner) return sWinner;
+    }
 
     // 2. Slight-tilt diagonal scanlines around center bands for hand-held photos
     if (includeTilt) {

@@ -73,6 +73,7 @@
           id="scanner-video"
           autoplay
           playsinline
+          webkit-playsinline
           muted
           class="hidden w-full h-full object-cover"
         ></video>
@@ -92,7 +93,7 @@
           </div>
           <h2 class="text-base sm:text-lg font-bold text-white">Ready to scan package barcode</h2>
           <p class="text-xs text-slate-300 leading-relaxed">
-            Start your camera to detect barcode stripes and digits automatically, or drop, paste, or upload a label photo.
+            Start your camera and fit the whole barcode inside the frame, or drop, paste, or upload a label photo.
           </p>
         </div>
 
@@ -104,7 +105,7 @@
             <span id="scanner-live-hud-text">Barcode scanning</span>
           </div>
 
-          <div id="scanner-reticle-box" class="scanner-reticle-box relative w-[84%] max-w-md h-[44%] min-h-[120px] rounded-lg border border-emerald-400/70 bg-emerald-500/[0.04] shadow-[0_0_0_9999px_rgba(9,13,22,0.48)] overflow-hidden">
+          <div id="scanner-reticle-box" class="scanner-reticle-box relative w-[86%] max-w-lg h-[48%] min-h-[140px] rounded-lg border border-emerald-400/70 bg-emerald-500/[0.04] shadow-[0_0_0_9999px_rgba(9,13,22,0.48)] overflow-hidden">
             <!-- Calibrated Optical Grid -->
             <div class="scanner-optical-grid absolute inset-0 opacity-60"></div>
             <!-- Corner Brackets -->
@@ -116,7 +117,7 @@
             <div id="scanner-laser" class="scanner-laser-beam"></div>
           </div>
           <p id="scanner-reticle-hint" class="mt-3 px-3 py-1 rounded-full bg-slate-950/85 border border-slate-700 text-[11px] font-medium text-slate-200">
-            Hold barcode steady inside the frame
+            Fit entire barcode inside the green frame
           </p>
         </div>
       </div>
@@ -254,9 +255,9 @@
                 id="scanner-barcode-input"
                 name="barcode"
                 type="text"
-                inputmode="numeric"
+                inputmode="text"
                 value="{{initialBarcode}}"
-                placeholder="e.g. 7394376311482"
+                placeholder="e.g. 7394376311482 or CODE128"
                 autocomplete="off"
                 class="min-h-[44px] flex-1 px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600"
               />

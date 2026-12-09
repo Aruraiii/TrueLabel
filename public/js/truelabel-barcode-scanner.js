@@ -149,11 +149,25 @@
     if (decoderLib && typeof decoderLib.detectFormat === 'function') {
       return decoderLib.detectFormat(digits);
     }
+    if (!digits) return 'NUMERIC';
+    if (!/^\d+$/.test(digits)) return 'CODE-128';
     if (digits.length === 13) return 'EAN-13';
     if (digits.length === 12) return 'UPC-A';
     if (digits.length === 8) return 'EAN-8';
     if (digits.length === 14) return 'GTIN-14';
     return 'NUMERIC';
+  }
+
+  function formatSymbologyLabel(rawFmt, code) {
+    var f = (rawFmt || '').toLowerCase();
+    if (f === 'ean_13' || f === 'ean-13') return 'EAN-13';
+    if (f === 'ean_8' || f === 'ean-8') return 'EAN-8';
+    if (f === 'upc_a' || f === 'upc-a') return 'UPC-A';
+    if (f === 'upc_e' || f === 'upc-e') return 'UPC-E';
+    if (f === 'code_128' || f === 'code-128') return 'CODE-128';
+    if (f === 'code_39' || f === 'code-39') return 'CODE-39';
+    if (f === 'itf') return 'ITF';
+    return detectFormat(code);
   }
 
   function extractBarcodeCandidates(ocrText) {
@@ -465,46 +479,77 @@
     ctx.putImageData(imgData, 0, 0);
   }
 
-  function captureVideoRoiFrame() {
+  /**
+   * Map the visible #scanner-reticle-box DOM rectangle back into native video coordinates,
+   * accounting for CSS `object-fit: cover` cropping across mobile and desktop viewports.
+   */
+  function computeReticleVideoRect(video, reticleBox) {
+    var vw = video.videoWidth;
+    var vh = video.videoHeight;
+    var vRect = video.getBoundingClientRect ? video.getBoundingClientRect() : null;
+    var rRect =
+      reticleBox && reticleBox.getBoundingClientRect
+        ? reticleBox.getBoundingClientRect()
+        : null;
+
+    if (
+      vRect &&
+      rRect &&
+      vRect.width > 10 &&
+      vRect.height > 10 &&
+      rRect.width > 10 &&
+      rRect.height > 10
+    ) {
+      var cw = vRect.width;
+      var ch = vRect.height;
+      var coverScale = Math.max(cw / vw, ch / vh);
+      var offsetX = (vw * coverScale - cw) * 0.5;
+      var offsetY = (vh * coverScale - ch) * 0.5;
+
+      var rx0 = rRect.left - vRect.left;
+      var ry0 = rRect.top - vRect.top;
+      var sx = Math.max(0, Math.floor((rx0 + offsetX) / coverScale));
+      var sy = Math.max(0, Math.floor((ry0 + offsetY) / coverScale));
+      var sw = Math.min(vw - sx, Math.ceil(rRect.width / coverScale));
+      var sh = Math.min(vh - sy, Math.ceil(rRect.height / coverScale));
+
+      if (sw >= 24 && sh >= 24) {
+        return { sx: sx, sy: sy, sw: sw, sh: sh };
+      }
+    }
+
+    return {
+      sx: Math.floor(vw * 0.07),
+      sy: Math.floor(vh * 0.26),
+      sw: Math.floor(vw * 0.86),
+      sh: Math.floor(vh * 0.48),
+    };
+  }
+
+  function captureVideoRoiFrame(padOverride) {
     var video = els.video;
     if (!video || !video.videoWidth || !video.videoHeight || !els.roiCanvas) return null;
 
     var profile = getDeviceProfile();
-    var vw = video.videoWidth;
-    var vh = video.videoHeight;
+    var roi = computeReticleVideoRect(video, els.reticleBox);
+    var maxTargetW = profile.lowEnd ? Math.min(960, profile.roiMaxW + 240) : 1440;
+    var scale = roi.sw < 540 ? 2 : roi.sw < 840 ? 1.35 : 1;
+    var dw = Math.max(280, Math.min(maxTargetW, Math.round(roi.sw * scale)));
+    var dh = Math.max(120, Math.round(roi.sh * (dw / roi.sw)));
+    // Live camera barcode scans use pad = 0 so clipped bars never receive fake white quiet zones
+    var pad = typeof padOverride === 'number' ? padOverride : 0;
 
-    // Match the centered optical reticle proportions (~84% width, ~44% height)
-    var sx = Math.floor(vw * 0.08);
-    var sy = Math.floor(vh * 0.28);
-    var sw = Math.floor(vw * 0.84);
-    var sh = Math.floor(vh * 0.44);
-
-    // Cap ROI width to keep per-frame CPU bounded on high-res mobile cameras & low-config devices
-    var targetW = sw < 540 ? Math.min(profile.roiMaxW, Math.round(sw * 1.35)) : Math.min(sw, profile.roiMaxW);
-    var scale = targetW / sw;
-    var dw = Math.max(240, Math.round(sw * scale));
-    var dh = Math.max(110, Math.round(sh * scale));
-
-    return drawPaddedWhiteCanvas(video, sx, sy, sw, sh, els.roiCanvas, dw, dh, 20);
-  }
-
-  function captureVideoWideFrame() {
-    var video = els.video;
-    if (!video || !video.videoWidth || !video.videoHeight || !els.fullCanvas) return null;
-
-    var profile = getDeviceProfile();
-    var vw = video.videoWidth;
-    var vh = video.videoHeight;
-    var sx = Math.floor(vw * 0.05);
-    var sy = Math.floor(vh * 0.14);
-    var sw = Math.floor(vw * 0.9);
-    var sh = Math.floor(vh * 0.72);
-
-    var scale = Math.min(1, profile.wideMaxW / sw);
-    var dw = Math.max(280, Math.round(sw * scale));
-    var dh = Math.max(200, Math.round(sh * scale));
-
-    return drawPaddedWhiteCanvas(video, sx, sy, sw, sh, els.fullCanvas, dw, dh, 20);
+    return drawPaddedWhiteCanvas(
+      video,
+      roi.sx,
+      roi.sy,
+      roi.sw,
+      roi.sh,
+      els.roiCanvas,
+      dw,
+      dh,
+      pad,
+    );
   }
 
   function captureSnapshotDataUrlFromVideo() {
@@ -512,13 +557,13 @@
     if (!video || !video.videoWidth || !video.videoHeight) return '';
     try {
       var snapCanvas = document.createElement('canvas');
-      var maxW = 960;
+      var maxW = 1280;
       var scale = Math.min(1, maxW / video.videoWidth);
       snapCanvas.width = Math.round(video.videoWidth * scale);
       snapCanvas.height = Math.round(video.videoHeight * scale);
       var ctx = snapCanvas.getContext('2d');
       ctx.drawImage(video, 0, 0, snapCanvas.width, snapCanvas.height);
-      return snapCanvas.toDataURL('image/jpeg', 0.82);
+      return snapCanvas.toDataURL('image/jpeg', 0.86);
     } catch (e) {
       return '';
     }
@@ -546,6 +591,19 @@
     ctx.drawImage(sourceCanvas, 0, sy, sourceCanvas.width, sh, pad, pad, dw, dh);
     applyAdaptiveContrastPreprocess(ctx, crop.width, crop.height);
     return crop;
+  }
+
+  function createOcrPaddedCopy(sourceCanvas) {
+    var copy = document.createElement('canvas');
+    var pad = 16;
+    copy.width = sourceCanvas.width + pad * 2;
+    copy.height = sourceCanvas.height + pad * 2;
+    var ctx = copy.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, copy.width, copy.height);
+    ctx.drawImage(sourceCanvas, pad, pad);
+    applyAdaptiveContrastPreprocess(ctx, copy.width, copy.height);
+    return copy;
   }
 
   // --- Tesseract.js Lazy, Serialized Worker ---
@@ -727,17 +785,20 @@
           if (!codes || codes.length === 0) return null;
           for (var i = 0; i < codes.length; i++) {
             var norm = normalizeBarcode(codes[i].rawValue || '');
-            if (norm.length >= 6) {
-              return {
-                barcode: norm,
-                format: detectFormat(norm),
-                gs1Valid: isValidGs1CheckDigit(norm),
-                votes: 3,
-                avgErr: 0.05,
-                sourceEngine: 'native',
-                engine: 'Native BarcodeDetector',
-              };
-            }
+            if (norm.length < 4 || norm.length > 48) continue;
+            var fmt = formatSymbologyLabel(codes[i].format, norm);
+            var isEanUpc = fmt === 'EAN-13' || fmt === 'EAN-8' || fmt === 'UPC-A';
+            var gs1 = isValidGs1CheckDigit(norm);
+            if (isEanUpc && !gs1) continue;
+            return {
+              barcode: norm,
+              format: fmt,
+              gs1Valid: gs1,
+              votes: 3,
+              avgErr: 0.05,
+              sourceEngine: 'native',
+              engine: 'Native BarcodeDetector (' + fmt + ')',
+            };
           }
           return null;
         })
@@ -748,17 +809,18 @@
   }
 
   /**
-   * Hardware-accelerated native BarcodeDetector first (off-main-thread on Chrome/Android/macOS),
-   * falling back seamlessly to our Pure-JS scanline decoder (Safari/Firefox/Brave/Edge cases).
+   * Browser-independent pure-JS scanline decoder runs first for deterministic cross-browser
+   * reticle accuracy, with native BarcodeDetector as an additive fallback when supported.
    */
   function detectBarcodeBarsFromCanvas(frame, decodeOptions) {
     if (!shouldUseBarcodeBars() || !frame) {
       return Promise.resolve(null);
     }
-    return runNativeBarcodeDetect(frame.canvas).then(function (nativeHit) {
-      if (nativeHit) return nativeHit;
-      return runLocalBarcodeDecoder(frame.ctx, frame.width, frame.height, decodeOptions);
-    });
+    var localHit = runLocalBarcodeDecoder(frame.ctx, frame.width, frame.height, decodeOptions);
+    if (localHit) {
+      return Promise.resolve(localHit);
+    }
+    return runNativeBarcodeDetect(frame.canvas);
   }
 
   // --- Camera Lifecycle & Scan Lock ---
@@ -781,27 +843,91 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
       return Promise.resolve();
     }
-    return navigator.mediaDevices.enumerateDevices().then(function (devices) {
-      var videoInputs = devices.filter(function (d) {
-        return d.kind === 'videoinput';
-      });
-      if (!els.cameraSelect || videoInputs.length <= 1) return;
+    return navigator.mediaDevices
+      .enumerateDevices()
+      .then(function (devices) {
+        var videoInputs = devices.filter(function (d) {
+          return d.kind === 'videoinput';
+        });
+        if (!els.cameraSelect || videoInputs.length <= 1) return;
 
-      var currentVal = els.cameraSelect.value;
-      els.cameraSelect.innerHTML = '';
-      videoInputs.forEach(function (dev, idx) {
-        var opt = document.createElement('option');
-        opt.value = dev.deviceId;
-        opt.textContent = dev.label || 'Camera ' + (idx + 1);
-        els.cameraSelect.appendChild(opt);
+        var currentVal = els.cameraSelect.value;
+        els.cameraSelect.innerHTML = '';
+        videoInputs.forEach(function (dev, idx) {
+          var opt = document.createElement('option');
+          opt.value = dev.deviceId;
+          opt.textContent = dev.label || 'Camera ' + (idx + 1);
+          els.cameraSelect.appendChild(opt);
+        });
+        if (currentVal) {
+          els.cameraSelect.value = currentVal;
+        } else {
+          var rearId = pickPreferredRearCamera(videoInputs);
+          if (rearId) els.cameraSelect.value = rearId;
+        }
+        els.cameraSelect.classList.remove('hidden');
+      })
+      .catch(function () {});
+  }
+
+  function tryGetUserMediaWithFallback(deviceId, profile) {
+    var maxW = profile && profile.cameraMaxW ? profile.cameraMaxW : 1280;
+    var maxH = profile && profile.cameraMaxH ? profile.cameraMaxH : 720;
+    var attempts = [];
+    if (deviceId) {
+      attempts.push({
+        audio: false,
+        video: { deviceId: { exact: deviceId }, width: { ideal: maxW }, height: { ideal: maxH } },
       });
-      if (currentVal) {
-        els.cameraSelect.value = currentVal;
-      } else {
-        var rearId = pickPreferredRearCamera(videoInputs);
-        if (rearId) els.cameraSelect.value = rearId;
+      attempts.push({
+        audio: false,
+        video: { deviceId: { exact: deviceId } },
+      });
+    }
+    attempts.push({
+      audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: maxW }, height: { ideal: maxH } },
+    });
+    attempts.push({
+      audio: false,
+      video: { facingMode: 'environment' },
+    });
+    attempts.push({ audio: false, video: true });
+
+    var idx = 0;
+    function next(lastErr) {
+      if (idx >= attempts.length) {
+        return Promise.reject(lastErr || new Error('No accessible camera stream'));
       }
-      els.cameraSelect.classList.remove('hidden');
+      var constraint = attempts[idx++];
+      return navigator.mediaDevices.getUserMedia(constraint).catch(function (err) {
+        var name = err && err.name ? err.name : '';
+        if (name === 'NotAllowedError' || name === 'SecurityError') {
+          return Promise.reject(err);
+        }
+        return next(err);
+      });
+    }
+
+    return next(null);
+  }
+
+  function waitForVideoMetadata(video) {
+    if (video.videoWidth > 0 && video.videoHeight > 0 && video.readyState >= 1) {
+      return Promise.resolve();
+    }
+    return new Promise(function (resolve) {
+      var settled = false;
+      function done() {
+        if (settled) return;
+        settled = true;
+        video.removeEventListener('loadedmetadata', done);
+        video.removeEventListener('canplay', done);
+        resolve();
+      }
+      video.addEventListener('loadedmetadata', done);
+      video.addEventListener('canplay', done);
+      window.setTimeout(done, 2500);
     });
   }
 
@@ -901,7 +1027,7 @@
 
     state.barcodeTimer = window.setTimeout(function () {
       if (!state.isScanning || state.scanLocked || document.hidden) return;
-      if (els.video.readyState < 2 || !shouldUseBarcodeBars()) {
+      if (els.video.readyState < 2 || !els.video.videoWidth || !shouldUseBarcodeBars()) {
         scheduleBarcodeLoop();
         return;
       }
@@ -909,28 +1035,15 @@
       state.frameTick += 1;
       var t0 = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
       var currentProfile = getDeviceProfile();
-      var roiFrame = captureVideoRoiFrame();
+      var roiFrame = captureVideoRoiFrame(0);
       var liveOpts = {
         fastMode: currentProfile.lowEnd,
         includeTilt: state.frameTick % 2 === 0,
         checkVertical: state.frameTick % 3 === 0,
         includeMeta: true,
       };
-      var wideEvery = currentProfile.lowEnd ? 5 : 4;
 
       detectBarcodeBarsFromCanvas(roiFrame, liveOpts)
-        .then(function (hit) {
-          if (hit) return hit;
-          if (state.frameTick % wideEvery === 0) {
-            return detectBarcodeBarsFromCanvas(captureVideoWideFrame(), {
-              fastMode: true,
-              includeTilt: false,
-              checkVertical: true,
-              includeMeta: true,
-            });
-          }
-          return null;
-        })
         .then(function (hit) {
           if (hit && state.isScanning && !state.scanLocked) {
             var cands = [
@@ -973,7 +1086,7 @@
 
     state.ocrTimer = window.setTimeout(function () {
       if (!state.isScanning || state.scanLocked || document.hidden) return;
-      if (state.ocrBusy || els.video.readyState < 2 || !shouldUseOcr()) {
+      if (state.ocrBusy || els.video.readyState < 2 || !els.video.videoWidth || !shouldUseOcr()) {
         scheduleOcrLoop();
         return;
       }
@@ -988,7 +1101,7 @@
         return;
       }
 
-      var frame = captureVideoRoiFrame();
+      var frame = captureVideoRoiFrame(0);
       if (!frame) {
         scheduleOcrLoop();
         return;
@@ -1013,9 +1126,9 @@
             return { data: { text: text, confidence: conf }, candidates: candidates };
           }
 
-          // Step 2: Adaptive full-ROI fallback WITHOUT digit-only whitelist so words aren't turned into fake digits
-          applyAdaptiveContrastPreprocess(frame.ctx, frame.width, frame.height);
-          return runOcrOnCanvas(frame.canvas, '6', '').then(function (fullRes) {
+          // Step 2: Adaptive full-ROI fallback WITH quiet margin padding & without digit-only whitelist
+          var ocrCopy = createOcrPaddedCopy(frame.canvas);
+          return runOcrOnCanvas(ocrCopy, '6', '').then(function (fullRes) {
             var fullText = fullRes && fullRes.data ? fullRes.data.text : '';
             var fullConf = fullRes && fullRes.data ? fullRes.data.confidence : conf;
             return {
@@ -1096,23 +1209,11 @@
     if (els.standby) els.standby.classList.add('hidden');
     setStatus('Requesting camera permission...', 'busy');
 
-    var constraints = {
-      audio: false,
-      video: deviceId
-        ? {
-            deviceId: { exact: deviceId },
-            width: { ideal: profile.cameraMaxW },
-            height: { ideal: profile.cameraMaxH },
-          }
-        : {
-            facingMode: { ideal: 'environment' },
-            width: { ideal: profile.cameraMaxW },
-            height: { ideal: profile.cameraMaxH },
-          },
-    };
+    els.video.setAttribute('playsinline', '');
+    els.video.setAttribute('webkit-playsinline', '');
+    els.video.muted = true;
 
-    navigator.mediaDevices
-      .getUserMedia(constraints)
+    tryGetUserMediaWithFallback(deviceId, profile)
       .then(function (stream) {
         state.stream = stream;
         state.isScanning = true;
@@ -1125,28 +1226,36 @@
 
         var track = stream.getVideoTracks()[0];
         if (track && typeof track.getCapabilities === 'function') {
-          var caps = track.getCapabilities();
-          if (caps && caps.torch && els.torchBtn) {
-            els.torchBtn.classList.remove('hidden');
-          }
-          if (
-            caps &&
-            Array.isArray(caps.focusMode) &&
-            caps.focusMode.indexOf('continuous') !== -1 &&
-            typeof track.applyConstraints === 'function'
-          ) {
-            track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {});
-          }
+          try {
+            var caps = track.getCapabilities();
+            if (caps && caps.torch && els.torchBtn) {
+              els.torchBtn.classList.remove('hidden');
+            }
+            if (
+              caps &&
+              Array.isArray(caps.focusMode) &&
+              caps.focusMode.indexOf('continuous') !== -1 &&
+              typeof track.applyConstraints === 'function'
+            ) {
+              track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {});
+            }
+          } catch (e) {}
         }
 
         populateCameraList();
-        return els.video.play();
+        var playPromise = els.video.play();
+        var playReady =
+          playPromise && typeof playPromise.then === 'function'
+            ? playPromise.catch(function () {})
+            : Promise.resolve();
+        return Promise.all([playReady, waitForVideoMetadata(els.video)]);
       })
       .then(function () {
+        if (!state.isScanning) return;
         setStatus(
           getEngineMode() === 'barcode'
-            ? 'Scanning barcode bars...'
-            : 'Scanning barcode + OCR...',
+            ? 'Scanning inside frame...'
+            : 'Scanning barcode + OCR inside frame...',
           'active',
         );
 
@@ -1186,7 +1295,7 @@
 
   function runSequentialStaticOcr(frame) {
     var digitBand = createLowerDigitBandCanvas(frame.canvas);
-    applyAdaptiveContrastPreprocess(frame.ctx, frame.width, frame.height);
+    var ocrFullCanvas = createOcrPaddedCopy(frame.canvas);
 
     var combinedParts = [];
     var bestConf = null;
@@ -1211,7 +1320,7 @@
           return c.gs1Valid && c.barcode.length >= 12;
         });
         if (hasStrong) return null;
-        return runOcrOnCanvas(frame.canvas, '6', '').then(mergeRes);
+        return runOcrOnCanvas(ocrFullCanvas, '6', '').then(mergeRes);
       })
       .then(function () {
         var curCandidates = extractBarcodeCandidates(combinedParts.join('\n'));
@@ -1222,7 +1331,7 @@
             candidates: curCandidates,
           };
         }
-        return runOcrOnCanvas(frame.canvas, '11', '').then(function (sparseRes) {
+        return runOcrOnCanvas(ocrFullCanvas, '11', '').then(function (sparseRes) {
           mergeRes(sparseRes);
           var finalText = combinedParts.join('\n');
           return {
@@ -1235,8 +1344,8 @@
   }
 
   function captureSingleOcrFrame() {
-    if (!state.isScanning || els.video.readyState < 2) return;
-    var frame = captureVideoRoiFrame();
+    if (!state.isScanning || els.video.readyState < 2 || !els.video.videoWidth) return;
+    var frame = captureVideoRoiFrame(0);
     if (!frame) return;
 
     setStatus('Analyzing frame...', 'busy');
@@ -1245,10 +1354,6 @@
 
     var snapOpts = { fastMode: false, includeTilt: true, checkVertical: true, includeMeta: true };
     detectBarcodeBarsFromCanvas(frame, snapOpts)
-      .then(function (barHit) {
-        if (barHit) return barHit;
-        return detectBarcodeBarsFromCanvas(captureVideoWideFrame(), snapOpts);
-      })
       .then(function (barHit) {
         if (barHit) {
           handleDetectedBarcode(barHit.barcode, barHit.engine + ' (Snap)', 99, barHit.barcode, [
@@ -1263,7 +1368,9 @@
         }
 
         if (!shouldUseOcr()) {
-          showCameraAlert('Could not read barcode bars in that frame. Hold steady or switch to Auto: Barcode + OCR.');
+          showCameraAlert(
+            'Could not read barcode bars inside the green frame. Ensure the entire barcode and margins fit inside the frame or switch to Auto: Barcode + OCR.',
+          );
           return;
         }
 

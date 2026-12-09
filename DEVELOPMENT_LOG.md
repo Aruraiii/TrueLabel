@@ -1900,3 +1900,21 @@
    - `npm test`: **60/60 unit test suites passed, 531/531 unit tests passed**.
    - `DB_TYPE=sqljs NODE_ENV=test DB_DATABASE=:memory: npm test -- --runInBand --testPathPattern=areas/community`: **9/9 community test suites passed, 80/80 tests passed**.
    - `DB_TYPE=sqljs NODE_ENV=test DB_DATABASE=:memory: npm run test:e2e -- --runInBand n5-community`: **1/1 E2E suite passed, 1/1 test passed**.
+
+---
+
+### Entry 092 | 2026-12-09 21:55:08 +06:00 | Frame-Scoped, Cross-Browser 1D Barcode Scanner & Sub-Pixel Decoder Fix
+
+**What**: Fixed false-positive barcode locking (e.g., clipped Code-128 screens misread outside the frame), enforced strict reticle-frame scanning, and eliminated cross-browser camera/decoder inconsistencies on top of `origin/main` (`9894bc4` / PRs #41 & #42):
+1. **Pure-JS Sub-Pixel Scanline Decoder (`public/js/truelabel-barcode-decoder.js`)**:
+   - Upgraded row extraction to a Van Herk $O(N)$ sliding `[localMin, localMax]` envelope using reusable `Float32Array`/`Uint8Array` buffers (`workBuf`), flat-zone jitter suppression, sub-pixel linear edge crossing interpolation, 5-line perpendicular smoothing, and 1D unsharp deconvolution (`sharpenRow1D`) for defocused/screen-glare frames while preserving `decodeWithMeta`, `createConsensusTracker`, `extractBarcodeCandidates`, and `fastMode`.
+   - Enforced mandatory quiet zones (`>= 3.0 * modWidth` on both sides) so clipped barcodes cannot lock, enabled full Code-128 A/B/C numeric & alphanumeric decoding (`4..48` printable ASCII with FNC1/`Shift` & modulo-103 checksum), and updated `detectFormat()` to classify alphanumeric payloads as `CODE-128`.
+2. **Reticle-Scoped ROI & Cross-Browser Scanner Pipeline (`public/js/truelabel-barcode-scanner.js`, `src/areas/food-catalog/views/scan.hbs`, `public/sw.js`, `public/css/tailwind.min.css`)**:
+   - Mapped `#scanner-reticle-box` DOM bounds back into source video coordinates accounting for CSS `object-fit: cover` (`computeReticleVideoRect`), set live frame border padding to `0` (`captureVideoRoiFrame(0)` with separate `createOcrPaddedCopy` margins for OCR), and removed `captureVideoWideFrame` off-reticle scanning so live camera detection is strictly scoped to the green reticle frame.
+   - Prioritized the deterministic pure-JS scanline decoder across Chrome, Firefox, Safari, Brave, and Edge with `BarcodeDetector` fallback enforcing GS1 check-digit validation on EAN/UPC reads (`formatSymbologyLabel`), added progressive `getUserMedia` constraint fallbacks (`tryGetUserMediaWithFallback`) + `waitForVideoMetadata` + `webkit-playsinline`, wider reticle sizing (`w-[86%] max-w-lg h-[48%] min-h-[140px]`), `inputmode="text"`, and bumped Service Worker cache (`truelabel-shell-v8`).
+3. **Verification**:
+   - `node --check public/js/truelabel-barcode-decoder.js && node --check public/js/truelabel-barcode-scanner.js && node --check public/sw.js`: Passed.
+   - `npx tsc --noEmit`: Passed (exit code 0).
+   - `npm test`: **60/60 unit test suites passed, 543/543 tests passed** (including expanded `src/areas/food-catalog/services/barcode-decoder.spec.ts` covering alphanumeric Code-128, defocused sub-pixel frames, clipped quiet-zone rejection, and dense stripe noise rejection).
+   - `npm run build` (`build:css` + `nest build`): Passed.
+   - `npx jest --config ./test/jest-e2e.json --runInBand catalog.e2e-spec.ts`: **1/1 E2E suite passed, 17/17 tests passed**.

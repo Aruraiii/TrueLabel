@@ -14,6 +14,8 @@ function renderModulesToImageData(
   options: {
     moduleWidth?: number;
     quietModules?: number;
+    quietLeft?: number;
+    quietRight?: number;
     height?: number;
     invert?: boolean;
     transparentBg?: boolean;
@@ -21,16 +23,19 @@ function renderModulesToImageData(
     reverse180?: boolean;
     tiltPixels?: number;
     shadowGradient?: boolean;
+    blurPasses?: number;
+    subpixelSample?: boolean;
   } = {},
 ): RgbaImageData {
   const mw = options.moduleWidth ?? 2.4;
-  const quiet = options.quietModules ?? 12;
+  const qLeft = options.quietLeft ?? options.quietModules ?? 12;
+  const qRight = options.quietRight ?? options.quietModules ?? 12;
   const height = options.height ?? 72;
   const bitStr = options.reverse180
     ? modules.split('').reverse().join('')
     : modules;
 
-  const totalModules = bitStr.length + quiet * 2;
+  const totalModules = bitStr.length + qLeft + qRight;
   const width = Math.ceil(totalModules * mw);
   const data = new Uint8ClampedArray(width * height * 4);
 
@@ -61,14 +66,44 @@ function renderModulesToImageData(
   for (let y = barTop; y < barBottom; y++) {
     const shiftX = tilt !== 0 ? ((y - height / 2) / height) * tilt : 0;
     for (let x = 0; x < width; x++) {
-      const modIdx = Math.floor((x - shiftX) / mw) - quiet;
-      if (modIdx >= 0 && modIdx < bitStr.length && bitStr[modIdx] === '1') {
+      let coverage = 0;
+      if (options.subpixelSample) {
+        const sub = 4;
+        for (let s = 0; s < sub; s++) {
+          const sx = x + (s + 0.5) / sub;
+          const modIdx = Math.floor((sx - shiftX) / mw) - qLeft;
+          if (modIdx >= 0 && modIdx < bitStr.length && bitStr[modIdx] === '1') {
+            coverage += 1 / sub;
+          }
+        }
+      } else {
+        const modIdx = Math.floor((x - shiftX) / mw) - qLeft;
+        if (modIdx >= 0 && modIdx < bitStr.length && bitStr[modIdx] === '1') {
+          coverage = 1;
+        }
+      }
+      if (coverage > 0) {
         const idx = (y * width + x) * 4;
         const shade = options.shadowGradient ? 1 - (x / width) * 0.62 : 1;
-        data[idx] = Math.round(fgR * shade);
-        data[idx + 1] = Math.round(fgG * shade);
-        data[idx + 2] = Math.round(fgB * shade);
+        data[idx] = Math.round((bgR * (1 - coverage) + fgR * coverage) * shade);
+        data[idx + 1] = Math.round((bgG * (1 - coverage) + fgG * coverage) * shade);
+        data[idx + 2] = Math.round((bgB * (1 - coverage) + fgB * coverage) * shade);
         data[idx + 3] = 255;
+      }
+    }
+  }
+
+  const blurPasses = options.blurPasses ?? 0;
+  for (let bp = 0; bp < blurPasses; bp++) {
+    const copy = new Uint8ClampedArray(data);
+    for (let y = 0; y < height; y++) {
+      for (let x = 1; x < width - 1; x++) {
+        const i0 = (y * width + x - 1) * 4;
+        const i1 = (y * width + x) * 4;
+        const i2 = (y * width + x + 1) * 4;
+        for (let c = 0; c < 3; c++) {
+          data[i1 + c] = Math.round(copy[i0 + c] * 0.25 + copy[i1 + c] * 0.5 + copy[i2 + c] * 0.25);
+        }
       }
     }
   }
@@ -123,16 +158,43 @@ describe('TrueLabelBarcodeDecoder (Client Pure-JS 1D Scanline Decoder)', () => {
     });
   });
 
-  it('decodes TrueLabel Code-128B barcodes including non-GS1 catalog codes', () => {
-    const encoded = BarcodeSvgGenerator.encodeBarcode('089470001382');
-    expect(encoded?.symbology).toBe('CODE-128');
-    const img = renderModulesToImageData(encoded!.modules, { moduleWidth: 1.8 });
-    const res = decoder.decodeFromImageData(img);
-    expect(res).toEqual({
-      barcode: '089470001382',
-      format: 'CODE-128',
-      gs1Valid: false,
-    });
+  it('decodes TrueLabel Code-128B barcodes including numeric and alphanumeric payloads', () => {
+    for (const payload of ['089470001382', 'CODE128', 'NATIONWIDE', 'TLBATCH01']) {
+      const encoded = BarcodeSvgGenerator.encodeBarcode(payload);
+      expect(encoded?.symbology).toBe('CODE-128');
+      const img = renderModulesToImageData(encoded!.modules, { moduleWidth: 1.8 });
+      const res = decoder.decodeFromImageData(img);
+      expect(res).toEqual({
+        barcode: payload,
+        format: 'CODE-128',
+        gs1Valid: false,
+      });
+    }
+  });
+
+  it('decodes slightly defocused and fine sub-pixel barcodes without losing accuracy', () => {
+    const ean = BarcodeSvgGenerator.encodeBarcode('7394376311482')!;
+    const c128 = BarcodeSvgGenerator.encodeBarcode('NATIONWIDE')!;
+
+    expect(
+      decoder.decodeFromImageData(
+        renderModulesToImageData(ean.modules, {
+          moduleWidth: 1.55,
+          blurPasses: 1,
+          subpixelSample: true,
+        }),
+      )?.barcode,
+    ).toBe('7394376311482');
+
+    expect(
+      decoder.decodeFromImageData(
+        renderModulesToImageData(c128.modules, {
+          moduleWidth: 1.65,
+          blurPasses: 1,
+          subpixelSample: true,
+        }),
+      )?.barcode,
+    ).toBe('NATIONWIDE');
   });
 
   it('handles transparent-alpha PNG/SVG backgrounds without blacking out quiet zones', () => {
@@ -186,7 +248,16 @@ describe('TrueLabelBarcodeDecoder (Client Pure-JS 1D Scanline Decoder)', () => {
     ).toBe('7394376311482');
   });
 
-  it('rejects clipped barcodes missing quiet zones and rejects periodic stripe noise', () => {
+  it('rejects partial/clipped barcodes missing quiet zones and rejects periodic stripe noise', () => {
+    const c128 = BarcodeSvgGenerator.encodeBarcode('NATIONWIDEBARCODE')!;
+    const clippedModules = c128.modules.slice(0, Math.floor(c128.modules.length * 0.72));
+    const clippedC128 = renderModulesToImageData(clippedModules, {
+      moduleWidth: 2.2,
+      quietLeft: 10,
+      quietRight: 0,
+    });
+    expect(decoder.decodeFromImageData(clippedC128)).toBeNull();
+
     const ean = BarcodeSvgGenerator.encodeBarcode('7394376311482')!;
     const clipped = renderModulesToImageData(ean.modules, {
       quietModules: 0,
@@ -194,9 +265,12 @@ describe('TrueLabelBarcodeDecoder (Client Pure-JS 1D Scanline Decoder)', () => {
     });
     expect(decoder.decodeFromImageData(clipped)).toBeNull();
 
-    // Alternating dark/light noise stripes should not hallucinate a barcode
-    const noiseModules = '10110010101110010100110101011001010110100101101010110010101101';
-    const noiseImg = renderModulesToImageData(noiseModules, { moduleWidth: 2.2 });
+    // Dense repeating stripe noise (blinds / text / grating) should not hallucinate a barcode
+    let noiseModules = '';
+    for (let i = 0; i < 160; i++) {
+      noiseModules += i % 3 === 0 ? '110' : '101';
+    }
+    const noiseImg = renderModulesToImageData(noiseModules, { moduleWidth: 2.0 });
     expect(decoder.decodeFromImageData(noiseImg)).toBeNull();
   });
 
