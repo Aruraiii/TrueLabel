@@ -120,10 +120,7 @@ export class RecommendationService {
       };
     }
 
-    const candidates = await this.loadHydratedCategoryCandidates(
-      targetProduct.category,
-      targetProduct.id,
-    );
+    const candidates = await this.loadHydratedCategoryCandidates(targetProduct);
 
     const evaluated = this.recommendationEngine.rankAlternatives(
       targetProduct,
@@ -182,10 +179,7 @@ export class RecommendationService {
       return null;
     }
 
-    const candidates = await this.loadHydratedCategoryCandidates(
-      targetProduct.category,
-      targetProduct.id,
-    );
+    const candidates = await this.loadHydratedCategoryCandidates(targetProduct);
 
     const evaluated = this.recommendationEngine.rankAlternatives(
       targetProduct,
@@ -231,17 +225,29 @@ export class RecommendationService {
   }
 
   private async loadHydratedCategoryCandidates(
-    category: string,
-    excludeId: number,
+    targetProduct: Pick<FoodProduct, 'id' | 'category' | 'subCategory' | 'qualityScore'>,
   ): Promise<FoodProduct[]> {
-    const products = await this.productRepo
+    const targetScore = Number(targetProduct.qualityScore) || 0;
+    const targetSubCategory = (targetProduct.subCategory || '').trim();
+
+    const qb = this.productRepo
       .createQueryBuilder('p')
       .where('p.status = :status', { status: 'active' })
-      .andWhere('p.category = :category', { category })
-      .andWhere('p.id != :excludeId', { excludeId })
-      .orderBy('p.qualityScore', 'DESC')
-      .take(40)
-      .getMany();
+      .andWhere('p.category = :category', { category: targetProduct.category })
+      .andWhere('p.id != :excludeId', { excludeId: targetProduct.id })
+      .andWhere('p.qualityScore > :minScore', { minScore: targetScore });
+
+    if (targetSubCategory) {
+      qb.andWhere('LOWER(p.subCategory) = LOWER(:subCategory)', {
+        subCategory: targetSubCategory,
+      });
+    } else {
+      qb.andWhere('(p.subCategory IS NULL OR TRIM(p.subCategory) = :emptySub)', {
+        emptySub: '',
+      });
+    }
+
+    const products = await qb.orderBy('p.qualityScore', 'DESC').getMany();
 
     if (products.length === 0) return [];
 

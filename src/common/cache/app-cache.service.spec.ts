@@ -93,4 +93,39 @@ describe('AppCacheService (Unit Tests)', () => {
     expect(await service.get('consumer:safety:1')).toBeUndefined();
     expect(await service.get('consumer:safety:2')).toEqual({ safeCount: 8, flaggedCount: 0 });
   });
+
+  it('handleProductChanged purges catalog:scan-samples:* and handleDocumentChanged purges licences:all', async () => {
+    await service.set('catalog:scan-samples:6', [{ id: 5 }], 60_000);
+    await service.set('licences:all', [{ id: 1 }], 60_000);
+
+    await service.handleProductChanged({ productId: 5, reason: 'ban' });
+    await service.handleDocumentChanged({ documentId: 1, manufacturerId: 2, status: 'approved' });
+
+    expect(await service.get('catalog:scan-samples:6')).toBeUndefined();
+    expect(await service.get('licences:all')).toBeUndefined();
+  });
+
+  it('delByPrefix uses non-blocking Redis SCAN instead of KEYS', async () => {
+    const scanMock = jest
+      .fn()
+      .mockResolvedValueOnce(['42', ['catalog:list:p1', 'catalog:list:p2']])
+      .mockResolvedValueOnce(['0', ['catalog:list:p3']]);
+    const delMock = jest.fn().mockResolvedValue(1);
+    const keysMock = jest.fn();
+    (service as any).redisClient = {
+      status: 'ready',
+      scan: scanMock,
+      del: delMock,
+      keys: keysMock,
+    };
+
+    await service.delByPrefix('catalog:list:');
+
+    expect(keysMock).not.toHaveBeenCalled();
+    expect(scanMock).toHaveBeenCalledTimes(2);
+    expect(scanMock).toHaveBeenNthCalledWith(1, '0', 'MATCH', 'catalog:list:*', 'COUNT', 100);
+    expect(scanMock).toHaveBeenNthCalledWith(2, '42', 'MATCH', 'catalog:list:*', 'COUNT', 100);
+    expect(delMock).toHaveBeenCalledWith('catalog:list:p1', 'catalog:list:p2');
+    expect(delMock).toHaveBeenCalledWith('catalog:list:p3');
+  });
 });

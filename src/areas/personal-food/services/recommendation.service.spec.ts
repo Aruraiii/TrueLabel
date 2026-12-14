@@ -99,6 +99,7 @@ describe('RecommendationService (Unit Tests - F17)', () => {
   });
 
   it('returns paginated same-category better-fit alternatives with explanations', async () => {
+    const qb = productRepo.createQueryBuilder();
     const res = await service.getRecommendations({
       productId: 10,
       profile: null,
@@ -112,6 +113,48 @@ describe('RecommendationService (Unit Tests - F17)', () => {
     expect(res!.items[0].product.id).toBe(11);
     expect(res!.items[0].scoreDelta).toBe(49);
     expect(res!.totalPages).toBe(1);
+    expect(qb.andWhere).toHaveBeenCalledWith('p.qualityScore > :minScore', { minScore: 42 });
+    expect(qb.andWhere).toHaveBeenCalledWith(
+      '(p.subCategory IS NULL OR TRIM(p.subCategory) = :emptySub)',
+      { emptySub: '' },
+    );
+    expect(qb.take).not.toHaveBeenCalled();
+  });
+
+  it('pushes subCategory and minScore filters into SQL without a 40-item cap', async () => {
+    const honeyTarget = {
+      ...targetProduct,
+      id: 20,
+      name: 'Wildflower Honey',
+      category: 'Pantry & Condiments',
+      subCategory: 'Honey & Sweeteners',
+      qualityScore: 70,
+    } as unknown as FoodProduct;
+    const rawHoneyAlt = {
+      ...altProduct,
+      id: 21,
+      name: 'Organic Raw Honey',
+      category: 'Pantry & Condiments',
+      subCategory: 'Honey & Sweeteners',
+      qualityScore: 86,
+    } as unknown as FoodProduct;
+
+    const qb = productRepo.createQueryBuilder();
+    productRepo.findOne.mockResolvedValue(honeyTarget);
+    qb.getMany.mockResolvedValue([rawHoneyAlt]);
+
+    const res = await service.getRecommendations({
+      productId: 20,
+      profile: null,
+    });
+
+    expect(qb.andWhere).toHaveBeenCalledWith('p.qualityScore > :minScore', { minScore: 70 });
+    expect(qb.andWhere).toHaveBeenCalledWith('LOWER(p.subCategory) = LOWER(:subCategory)', {
+      subCategory: 'Honey & Sweeteners',
+    });
+    expect(qb.take).not.toHaveBeenCalled();
+    expect(res!.items).toHaveLength(1);
+    expect(res!.items[0].product.id).toBe(21);
   });
 
   it('searchCatalogProductsForPicker pushes search term to SQL with bounded limit', async () => {
