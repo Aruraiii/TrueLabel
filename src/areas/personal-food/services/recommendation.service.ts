@@ -6,10 +6,13 @@ import { FoodProduct } from '../../food-catalog/models/food-product.entity';
 import { Ingredient } from '../../food-catalog/models/ingredient.entity';
 import { NutritionFact } from '../../food-catalog/models/nutrition-fact.entity';
 import { PreferenceProfile } from '../models/preference-profile.entity';
+import { AppCacheService } from '../../../common/cache/app-cache.service';
 import {
   RecommendationEngine,
   RecommendedAlternative,
 } from './recommendation.engine';
+
+const RECOMMENDATION_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export interface PaginatedRecommendationsResult {
   targetProduct: FoodProduct;
@@ -40,6 +43,7 @@ export class RecommendationService {
     @InjectRepository(NutritionFact)
     private readonly nutritionRepo: Repository<NutritionFact>,
     @Optional() private readonly engine?: RecommendationEngine,
+    @Optional() private readonly cache?: AppCacheService,
   ) {}
 
   private get recommendationEngine(): RecommendationEngine {
@@ -55,12 +59,21 @@ export class RecommendationService {
     Array<Pick<FoodProduct, 'id' | 'name' | 'brand' | 'category' | 'qualityScore' | 'barcode'>>
   > {
     const safeLimit = Math.min(12, Math.max(1, Number(limit) || 6));
-    return this.productRepo.find({
-      where: { status: 'active' },
-      select: ['id', 'name', 'brand', 'category', 'qualityScore', 'barcode'],
-      order: { qualityScore: 'ASC', name: 'ASC' },
-      take: safeLimit,
-    });
+    const loader = () =>
+      this.productRepo.find({
+        where: { status: 'active' },
+        select: ['id', 'name', 'brand', 'category', 'qualityScore', 'barcode'],
+        order: { qualityScore: 'ASC', name: 'ASC' },
+        take: safeLimit,
+      });
+    if (this.cache) {
+      return this.cache.getOrSet(
+        `catalog:starter-picks:${safeLimit}`,
+        RECOMMENDATION_CACHE_TTL_MS,
+        loader,
+      );
+    }
+    return loader();
   }
 
   /**
@@ -213,15 +226,21 @@ export class RecommendationService {
   }
 
   async loadHydratedProductById(id: number): Promise<FoodProduct | null> {
-    const product = await this.productRepo.findOne({ where: { id } });
-    if (!product) return null;
-    const [ingredients, nutritionFacts] = await Promise.all([
-      this.ingredientRepo.find({ where: { product: { id } } as any }),
-      this.nutritionRepo.find({ where: { product: { id } } as any }),
-    ]);
-    product.ingredients = ingredients;
-    product.nutritionFacts = nutritionFacts;
-    return product;
+    const loader = async (): Promise<FoodProduct | null> => {
+      const product = await this.productRepo.findOne({ where: { id } });
+      if (!product) return null;
+      const [ingredients, nutritionFacts] = await Promise.all([
+        this.ingredientRepo.find({ where: { product: { id } } as any }),
+        this.nutritionRepo.find({ where: { product: { id } } as any }),
+      ]);
+      product.ingredients = ingredients;
+      product.nutritionFacts = nutritionFacts;
+      return product;
+    };
+    if (this.cache) {
+      return this.cache.getOrSet(`product:dossier:${id}`, RECOMMENDATION_CACHE_TTL_MS, loader);
+    }
+    return loader();
   }
 
   private async loadHydratedCategoryCandidates(
@@ -229,6 +248,37 @@ export class RecommendationService {
   ): Promise<FoodProduct[]> {
     const targetScore = Number(targetProduct.qualityScore) || 0;
     const targetSubCategory = (targetProduct.subCategory || '').trim();
+
+    if (this.cache) {
+      const groupKey = `catalog:group:${(targetProduct.category || '').trim().toLowerCase()}:${targetSubCategory.toLowerCase() || '__none__'}`;
+      const groupProducts = await this.cache.getOrSet(
+        groupKey,
+        RECOMMENDATION_CACHE_TTL_MS,
+        async () => {
+          const qb = this.productRepo
+            .createQueryBuilder('p')
+            .where('p.status = :status', { status: 'active' })
+            .andWhere('p.category = :category', { category: targetProduct.category });
+
+          if (targetSubCategory) {
+            qb.andWhere('LOWER(p.subCategory) = LOWER(:subCategory)', {
+              subCategory: targetSubCategory,
+            });
+          } else {
+            qb.andWhere('(p.subCategory IS NULL OR TRIM(p.subCategory) = :emptySub)', {
+              emptySub: '',
+            });
+          }
+
+          const rawProducts = await qb.orderBy('p.qualityScore', 'DESC').getMany();
+          return this.hydrateProductsRelations(rawProducts);
+        },
+      );
+
+      return groupProducts.filter(
+        (p) => p.id !== targetProduct.id && (Number(p.qualityScore) || 0) > targetScore,
+      );
+    }
 
     const qb = this.productRepo
       .createQueryBuilder('p')
@@ -248,7 +298,10 @@ export class RecommendationService {
     }
 
     const products = await qb.orderBy('p.qualityScore', 'DESC').getMany();
+    return this.hydrateProductsRelations(products);
+  }
 
+  private async hydrateProductsRelations(products: FoodProduct[]): Promise<FoodProduct[]> {
     if (products.length === 0) return [];
 
     const ids = products.map((p) => p.id);
@@ -262,6 +315,7 @@ export class RecommendationService {
         .catch(() => this.ingredientRepo.find({ where: { product: { id: In(ids) } } as any, relations: ['product'] })),
       this.nutritionRepo
         .createQueryBuilder('nf')
+        .select(['nf.id', 'nf.nutrient', 'nf.amountPer100g', 'nf.amountPerServing', 'nf.unit', 'nf.product'])
         .where('nf.productId IN (:...ids)', { ids })
         .loadAllRelationIds({ relations: ['product'] })
         .getMany()

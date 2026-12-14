@@ -293,11 +293,17 @@ describe('PreferenceService (Orchestrator Unit Tests)', () => {
 
       repo.findOne.mockResolvedValue({ ...mockProfile } as any);
       repo.save.mockImplementation(async (p: any) => p);
+      await cachedService.findByUserId(10);
+      await cachedService.findByUserId(10);
+      expect(repo.findOne).toHaveBeenCalledTimes(1);
+
       await cachedService.updateProfile(10, { allergies: ['Milk'] } as any);
 
       expect(mockCache.del).toHaveBeenCalledWith('consumer:safety:10');
+      expect(mockCache.del).toHaveBeenCalledWith('preference:profile:10');
       expect(mockEmitter.emit).toHaveBeenCalledWith('truelabel.preference.changed', { userId: 10 });
       expect(store.has('consumer:safety:10')).toBe(false);
+      expect(store.has('preference:profile:10')).toBe(false);
     });
   });
 });

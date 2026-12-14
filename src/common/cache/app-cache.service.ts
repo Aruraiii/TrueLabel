@@ -210,6 +210,8 @@ export class AppCacheService implements OnModuleDestroy {
       this.del('scoring:tiers'),
       this.delByPrefix('catalog:list:'),
       this.delByPrefix('catalog:scan-samples:'),
+      this.delByPrefix('catalog:starter-picks:'),
+      this.delByPrefix('catalog:group:'),
       this.delByPrefix('consumer:safety:'),
     ]);
   }
@@ -225,6 +227,8 @@ export class AppCacheService implements OnModuleDestroy {
       this.del('scoring:tiers'),
       this.delByPrefix('catalog:list:'),
       this.delByPrefix('catalog:scan-samples:'),
+      this.delByPrefix('catalog:starter-picks:'),
+      this.delByPrefix('catalog:group:'),
       this.delByPrefix('consumer:safety:'),
     ]);
   }
@@ -237,6 +241,7 @@ export class AppCacheService implements OnModuleDestroy {
       this.del('scoring:tiers'),
       this.delByPrefix('product:dossier:'),
       this.delByPrefix('catalog:list:'),
+      this.delByPrefix('catalog:group:'),
       this.delByPrefix('consumer:safety:'),
     ]);
   }
@@ -249,6 +254,8 @@ export class AppCacheService implements OnModuleDestroy {
       this.del('home:summary'),
       this.delByPrefix('product:dossier:'),
       this.delByPrefix('catalog:list:'),
+      this.delByPrefix('catalog:starter-picks:'),
+      this.delByPrefix('catalog:group:'),
     ]);
   }
 
@@ -281,6 +288,9 @@ export class AppCacheService implements OnModuleDestroy {
 
   @OnEvent(DOMAIN_EVENTS.PREFERENCE_CHANGED)
   async handlePreferenceChanged(payload: PreferenceChangedEvent): Promise<void> {
-    await this.del(`consumer:safety:${payload.userId}`);
+    await Promise.all([
+      this.del(`consumer:safety:${payload.userId}`),
+      this.del(`preference:profile:${payload.userId}`),
+    ]);
   }
 }

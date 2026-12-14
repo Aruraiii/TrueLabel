@@ -58,6 +58,8 @@ export interface ConsumerSafetySummary {
 }
 
 const CONSUMER_SAFETY_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const PROFILE_CACHE_TTL_MS = 10 * 60 * 1000;
+const CATALOG_READ_CACHE_TTL_MS = 5 * 60 * 1000;
 
 @Injectable()
 export class PreferenceService {
@@ -77,10 +79,18 @@ export class PreferenceService {
   ) {}
 
   /**
-   * Find profile by user ID
+   * Find profile by user ID (cached in L1/L2, invalidated on PREFERENCE_CHANGED)
    */
   async findByUserId(userId: number): Promise<PreferenceProfile | null> {
-    return this.profileRepo.findOne({ where: { userId } });
+    const loader = () => this.profileRepo.findOne({ where: { userId } });
+    if (this.cache) {
+      return this.cache.getOrSet(
+        `preference:profile:${userId}`,
+        PROFILE_CACHE_TTL_MS,
+        loader,
+      );
+    }
+    return loader();
   }
 
   /**
@@ -102,6 +112,9 @@ export class PreferenceService {
         minFiberPerServing: null,
       });
       profile = await this.profileRepo.save(profile);
+      if (this.cache && typeof this.cache.set === 'function') {
+        await this.cache.set(`preference:profile:${userId}`, profile, PROFILE_CACHE_TTL_MS);
+      }
     }
     return profile;
   }
@@ -113,7 +126,10 @@ export class PreferenceService {
     userId: number,
     dto: UpdatePreferenceProfileDto,
   ): Promise<PreferenceProfile> {
-    const profile = await this.findOrCreate(userId);
+    let profile = await this.profileRepo.findOne({ where: { userId } });
+    if (!profile) {
+      profile = await this.findOrCreate(userId);
+    }
 
     if (dto.allergies !== undefined) {
       profile.allergies = dto.allergies || [];
@@ -181,7 +197,10 @@ export class PreferenceService {
 
     const saved = await this.profileRepo.save(profile);
     if (this.cache) {
-      await this.cache.del(`consumer:safety:${userId}`);
+      await Promise.all([
+        this.cache.del(`consumer:safety:${userId}`),
+        this.cache.del(`preference:profile:${userId}`),
+      ]);
     }
     if (this.eventEmitter) {
       this.eventEmitter.emit(DOMAIN_EVENTS.PREFERENCE_CHANGED, { userId });
@@ -284,12 +303,21 @@ export class PreferenceService {
   > {
     if (!this.productRepo) return [];
     const safeLimit = Math.min(20, Math.max(1, Number(limit) || 6));
-    return this.productRepo.find({
-      where: { status: 'active' },
-      select: ['id', 'name', 'brand', 'category', 'qualityScore', 'barcode'],
-      order: { qualityScore: 'ASC', name: 'ASC' },
-      take: safeLimit,
-    });
+    const loader = () =>
+      this.productRepo!.find({
+        where: { status: 'active' },
+        select: ['id', 'name', 'brand', 'category', 'qualityScore', 'barcode'],
+        order: { qualityScore: 'ASC', name: 'ASC' },
+        take: safeLimit,
+      });
+    if (this.cache) {
+      return this.cache.getOrSet(
+        `catalog:starter-picks:${safeLimit}`,
+        CATALOG_READ_CACHE_TTL_MS,
+        loader,
+      );
+    }
+    return loader();
   }
 
   /**
@@ -327,21 +355,28 @@ export class PreferenceService {
 
   /**
    * Hydrate single catalog product with ingredients & nutrition facts for F18 evaluation.
+   * Reuses shared `product:dossier:<id>` cache entry with CatalogService & RecommendationService.
    */
   async loadProductForCompatibility(id: number): Promise<FoodProduct | null> {
     if (!this.productRepo) return null;
-    const product = await this.productRepo.findOne({ where: { id } });
-    if (!product) return null;
-    const [ingredients, nutritionFacts] = await Promise.all([
-      this.ingredientRepo
-        ? this.ingredientRepo.find({ where: { product: { id } } as any })
-        : Promise.resolve([]),
-      this.nutritionRepo
-        ? this.nutritionRepo.find({ where: { product: { id } } as any })
-        : Promise.resolve([]),
-    ]);
-    product.ingredients = ingredients;
-    product.nutritionFacts = nutritionFacts;
-    return product;
+    const loader = async (): Promise<FoodProduct | null> => {
+      const product = await this.productRepo!.findOne({ where: { id } });
+      if (!product) return null;
+      const [ingredients, nutritionFacts] = await Promise.all([
+        this.ingredientRepo
+          ? this.ingredientRepo.find({ where: { product: { id } } as any })
+          : Promise.resolve([]),
+        this.nutritionRepo
+          ? this.nutritionRepo.find({ where: { product: { id } } as any })
+          : Promise.resolve([]),
+      ]);
+      product.ingredients = ingredients;
+      product.nutritionFacts = nutritionFacts;
+      return product;
+    };
+    if (this.cache) {
+      return this.cache.getOrSet(`product:dossier:${id}`, CATALOG_READ_CACHE_TTL_MS, loader);
+    }
+    return loader();
   }
 }

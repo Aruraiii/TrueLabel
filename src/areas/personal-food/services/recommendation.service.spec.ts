@@ -190,4 +190,37 @@ describe('RecommendationService (Unit Tests - F17)', () => {
     });
     expect(items).toHaveLength(2);
   });
+
+  it('caches product dossier and category/subCategory candidate group in AppCacheService', async () => {
+    const store = new Map<string, any>();
+    const mockCache: any = {
+      getOrSet: jest.fn(async (key: string, _ttl: number, factory: () => Promise<any>) => {
+        if (store.has(key)) return store.get(key);
+        const val = await factory();
+        store.set(key, val);
+        return val;
+      }),
+    };
+
+    const cachedService = new RecommendationService(
+      productRepo,
+      ingredientRepo,
+      nutritionRepo,
+      new RecommendationEngine(),
+      mockCache,
+    );
+
+    const qb = productRepo.createQueryBuilder();
+    qb.getMany.mockResolvedValue([targetProduct, altProduct]);
+
+    const first = await cachedService.getRecommendations({ productId: 10, profile: null });
+    const second = await cachedService.getRecommendations({ productId: 10, profile: null });
+
+    expect(first!.items).toHaveLength(1);
+    expect(second!.items).toHaveLength(1);
+    expect(productRepo.findOne).toHaveBeenCalledTimes(1);
+    expect(qb.getMany).toHaveBeenCalledTimes(1);
+    expect(store.has('product:dossier:10')).toBe(true);
+    expect(store.has('catalog:group:beverages:__none__')).toBe(true);
+  });
 });
