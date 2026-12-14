@@ -30,7 +30,8 @@ import {
 export class AppCacheService implements OnModuleDestroy {
   private readonly logger = new Logger(AppCacheService.name);
   private readonly inFlight = new Map<string, Promise<any>>();
-  private readonly trackedKeys = new Set<string>();
+  private readonly trackedKeys = new Map<string, number>();
+  private readonly maxTrackedKeys = 2000;
   private redisClient: Redis | null = null;
 
   constructor(
@@ -38,14 +39,14 @@ export class AppCacheService implements OnModuleDestroy {
     @Inject(CACHE_MANAGER)
     private readonly l1Cache?: Cache,
   ) {
-    const redisUrl = process.env.REDIS_URL;
-    if (redisUrl && process.env.NODE_ENV !== 'test') {
+    const rawRedisUrl = (process.env.REDIS_URL || '').trim().replace(/^["']|["']$/g, '');
+    if (rawRedisUrl && process.env.NODE_ENV !== 'test') {
       try {
-        this.redisClient = new Redis(redisUrl, {
+        this.redisClient = new Redis(rawRedisUrl, {
           maxRetriesPerRequest: 1,
-          connectTimeout: 2000,
+          connectTimeout: 5000,
           enableReadyCheck: true,
-          retryStrategy: (times) => (times > 3 ? null : Math.min(times * 250, 1000)),
+          retryStrategy: (times) => Math.min(times * 500, 10_000),
         });
         this.redisClient.on('error', (err) => {
           this.logger.warn(`Redis cache fallback to L1: ${err.message}`);
@@ -90,8 +91,26 @@ export class AppCacheService implements OnModuleDestroy {
     return undefined;
   }
 
+  private trackKey(key: string, ttlMs: number): void {
+    const now = Date.now();
+    this.trackedKeys.set(key, now + Math.max(1_000, ttlMs));
+
+    if (this.trackedKeys.size > this.maxTrackedKeys) {
+      for (const [trackedKey, expiresAt] of this.trackedKeys.entries()) {
+        if (expiresAt <= now) {
+          this.trackedKeys.delete(trackedKey);
+        }
+      }
+      while (this.trackedKeys.size > this.maxTrackedKeys) {
+        const oldestKey = this.trackedKeys.keys().next().value;
+        if (!oldestKey) break;
+        this.trackedKeys.delete(oldestKey);
+      }
+    }
+  }
+
   async set<T>(key: string, value: T, ttlMs: number = 60_000): Promise<void> {
-    this.trackedKeys.add(key);
+    this.trackKey(key, ttlMs);
     if (this.l1Cache) {
       await this.l1Cache.set(key, value, ttlMs).catch(() => undefined);
     }
@@ -146,17 +165,35 @@ export class AppCacheService implements OnModuleDestroy {
   }
 
   async delByPrefix(prefix: string): Promise<void> {
-    const keysToDelete = Array.from(this.trackedKeys).filter((k) =>
-      k.startsWith(prefix),
-    );
+    const now = Date.now();
+    const keysToDelete: string[] = [];
+    for (const [k, expiresAt] of this.trackedKeys.entries()) {
+      if (expiresAt <= now) {
+        this.trackedKeys.delete(k);
+        continue;
+      }
+      if (k.startsWith(prefix)) {
+        keysToDelete.push(k);
+      }
+    }
     await Promise.all(keysToDelete.map((k) => this.del(k)));
 
     if (this.redisClient && this.redisClient.status === 'ready') {
       try {
-        const redisKeys = await this.redisClient.keys(`${prefix}*`);
-        if (redisKeys.length > 0) {
-          await this.redisClient.del(...redisKeys);
-        }
+        let cursor = '0';
+        do {
+          const [nextCursor, batch] = await this.redisClient.scan(
+            cursor,
+            'MATCH',
+            `${prefix}*`,
+            'COUNT',
+            100,
+          );
+          cursor = nextCursor;
+          if (batch.length > 0) {
+            await this.redisClient.del(...batch);
+          }
+        } while (cursor !== '0');
       } catch {
         // Best-effort prefix purge
       }
@@ -172,6 +209,9 @@ export class AppCacheService implements OnModuleDestroy {
       this.del('home:summary'),
       this.del('scoring:tiers'),
       this.delByPrefix('catalog:list:'),
+      this.delByPrefix('catalog:scan-samples:'),
+      this.delByPrefix('catalog:starter-picks:'),
+      this.delByPrefix('catalog:group:'),
       this.delByPrefix('consumer:safety:'),
     ]);
   }
@@ -186,6 +226,9 @@ export class AppCacheService implements OnModuleDestroy {
       this.del('home:summary'),
       this.del('scoring:tiers'),
       this.delByPrefix('catalog:list:'),
+      this.delByPrefix('catalog:scan-samples:'),
+      this.delByPrefix('catalog:starter-picks:'),
+      this.delByPrefix('catalog:group:'),
       this.delByPrefix('consumer:safety:'),
     ]);
   }
@@ -198,6 +241,7 @@ export class AppCacheService implements OnModuleDestroy {
       this.del('scoring:tiers'),
       this.delByPrefix('product:dossier:'),
       this.delByPrefix('catalog:list:'),
+      this.delByPrefix('catalog:group:'),
       this.delByPrefix('consumer:safety:'),
     ]);
   }
@@ -210,6 +254,8 @@ export class AppCacheService implements OnModuleDestroy {
       this.del('home:summary'),
       this.delByPrefix('product:dossier:'),
       this.delByPrefix('catalog:list:'),
+      this.delByPrefix('catalog:starter-picks:'),
+      this.delByPrefix('catalog:group:'),
     ]);
   }
 
@@ -218,6 +264,7 @@ export class AppCacheService implements OnModuleDestroy {
     await Promise.all([
       this.del('safety:stats'),
       this.delByPrefix('safety:stats:'),
+      this.del('licences:all'),
       this.del('home:summary'),
       this.delByPrefix('product:dossier:'),
     ]);
@@ -241,6 +288,9 @@ export class AppCacheService implements OnModuleDestroy {
 
   @OnEvent(DOMAIN_EVENTS.PREFERENCE_CHANGED)
   async handlePreferenceChanged(payload: PreferenceChangedEvent): Promise<void> {
-    await this.del(`consumer:safety:${payload.userId}`);
+    await Promise.all([
+      this.del(`consumer:safety:${payload.userId}`),
+      this.del(`preference:profile:${payload.userId}`),
+    ]);
   }
 }

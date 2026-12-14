@@ -108,12 +108,13 @@ async function bootstrap() {
   }
 
   let sessionStore: session.Store | undefined;
-  if (process.env.REDIS_URL) {
+  const rawRedisUrl = (process.env.REDIS_URL || '').trim().replace(/^["']|["']$/g, '');
+  if (rawRedisUrl) {
     try {
-      const sessionRedis = new Redis(process.env.REDIS_URL, {
+      const sessionRedis = new Redis(rawRedisUrl, {
         maxRetriesPerRequest: 1,
-        connectTimeout: 2000,
-        retryStrategy: (times) => (times > 3 ? null : Math.min(times * 250, 1000)),
+        connectTimeout: 5000,
+        retryStrategy: (times) => Math.min(times * 500, 10_000),
       });
       sessionRedis.on('error', (err) => {
         console.warn(`[Session] Redis error (${err.message})`);
