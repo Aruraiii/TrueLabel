@@ -5,13 +5,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import {
   FoodScanHistory,
   ScanCheckType,
   ScanResultStatus,
 } from '../models/food-scan-history.entity';
 import { SearchHistoryDto } from '../models/dto/watchlist-query.dto';
+
+const VISIBLE_CHECK_TYPES: ScanCheckType[] = ['barcode_lookup', 'batch_check'];
 
 export interface RecordScanInput {
   userId: number;
@@ -123,7 +125,10 @@ export class ScanHistoryService {
 
     const qb = this.historyRepo
       .createQueryBuilder('hist')
-      .where('hist.userId = :userId', { userId });
+      .where('hist.userId = :userId', { userId })
+      .andWhere('hist.checkType IN (:...visibleTypes)', {
+        visibleTypes: VISIBLE_CHECK_TYPES,
+      });
 
     if (dto.checkType && dto.checkType !== 'all') {
       qb.andWhere('hist.checkType = :checkType', { checkType: dto.checkType });
@@ -178,6 +183,8 @@ export class ScanHistoryService {
    * Lightweight count for Consumer Dashboard telemetry.
    */
   async countUserHistory(userId: number): Promise<number> {
-    return this.historyRepo.count({ where: { userId } });
+    return this.historyRepo.count({
+      where: { userId, checkType: In(VISIBLE_CHECK_TYPES) },
+    });
   }
 }

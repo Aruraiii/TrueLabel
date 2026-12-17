@@ -1654,7 +1654,13 @@
     if (els.resultContent) els.resultContent.classList.add('hidden');
     if (els.resultLoading) els.resultLoading.classList.remove('hidden');
 
-    fetch('/catalog/api/barcode/' + encodeURIComponent(clean), {
+    var shouldRecord = !opts || opts.record !== false;
+    var apiUrl =
+      '/catalog/api/barcode/' +
+      encodeURIComponent(clean) +
+      (shouldRecord ? '?record=1' : '');
+
+    fetch(apiUrl, {
       method: 'GET',
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
@@ -1670,9 +1676,10 @@
         renderLookupResult(data, engineLabel);
         saveRecentScan(data);
 
-        if (data.found && els.autoRedirect && els.autoRedirect.checked && data.lookupUrl) {
+        var redirectTarget = data.detailUrl || data.lookupUrl;
+        if (data.found && els.autoRedirect && els.autoRedirect.checked && redirectTarget) {
           state.redirectTimer = window.setTimeout(function () {
-            window.location.href = data.lookupUrl;
+            window.location.href = redirectTarget;
           }, 900);
         }
       })
@@ -1916,7 +1923,7 @@
       actions.className = 'flex flex-col gap-2 pt-1';
 
       var primaryLink = document.createElement('a');
-      primaryLink.href = data.lookupUrl || data.detailUrl;
+      primaryLink.href = data.detailUrl || data.lookupUrl;
       primaryLink.className = 'tl-btn w-full tl-btn-primary';
       primaryLink.textContent = 'Open food catalog dossier';
 
@@ -2135,7 +2142,7 @@
         data.found && data.product
           ? data.product.brand + ' ' + data.product.name
           : 'No product matched',
-      href: data.lookupUrl || '/catalog/barcode/' + encodeURIComponent(data.barcode),
+      href: data.detailUrl || data.lookupUrl || '/catalog/barcode/' + encodeURIComponent(data.barcode),
     });
     if (list.length > 6) list = list.slice(0, 6);
     try {
@@ -2331,6 +2338,7 @@
       force: true,
       source: 'manual',
       engineLabel: 'URL lookup',
+      record: false,
     });
   } else {
     var savedScan = loadActiveScan();

@@ -64,7 +64,14 @@ describe('Personal Food Watchlist, History & Alerts (E2E Integration Test - F20)
     );
     expect(consumerHomeRes.text).toContain('Dietary Profile');
 
-    // 1. Resolve Oatly product via barcode lookup (creates barcode_lookup + product_view history)
+    // 1. Visiting a product dossier directly without barcode scanning must not log scan history
+    const directDetailRes = await agent.get('/catalog/product/1').expect(200);
+    expect(directDetailRes.text).toContain('Watch food');
+
+    const emptyHistoryRes = await agent.get('/personal/history').expect(200);
+    expect(emptyHistoryRes.text).toContain('Scan history (0)');
+
+    // 2. Resolve Oatly product via barcode lookup (creates a single barcode_lookup history entry, no duplicate product_view)
     const barcodeRes = await agent
       .get('/catalog/barcode/7394376311482')
       .expect(302);
@@ -76,10 +83,13 @@ describe('Personal Food Watchlist, History & Alerts (E2E Integration Test - F20)
     const detailRes = await agent.get(productPath).expect(200);
     expect(detailRes.text).toContain('Watch food');
 
-    // 2. Verify Scan History shows the check
+    // 3. Verify Scan History shows exactly one Barcode scan check and no Dossier check
     const historyRes = await agent.get('/personal/history').expect(200);
+    expect(historyRes.text).toContain('Scan history (1)');
     expect(historyRes.text).toContain('Barista Edition Oat Drink');
     expect(historyRes.text).toContain('7394376311482');
+    expect(historyRes.text).toContain('Barcode scan');
+    expect(historyRes.text).not.toContain('Barcode lookup matched');
 
     // 3. Toggle product onto Watchlist
     await agent

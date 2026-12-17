@@ -86,6 +86,29 @@
       });
   }
 
+  function formatLocalTimestamps() {
+    if (typeof Intl === 'undefined' || !Intl.DateTimeFormat) return;
+    var formatter = new Intl.DateTimeFormat(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+    document
+      .querySelectorAll('time[data-local-datetime][datetime]')
+      .forEach(function (el) {
+        var raw = el.getAttribute('datetime');
+        if (!raw) return;
+        var date = new Date(raw);
+        if (Number.isNaN(date.getTime())) return;
+        el.textContent = formatter.format(date);
+        el.setAttribute('title', date.toLocaleString());
+      });
+  }
+
+  formatLocalTimestamps();
+
   document.addEventListener('submit', function (event) {
     var form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
