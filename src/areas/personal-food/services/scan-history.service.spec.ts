@@ -141,6 +141,9 @@ describe('ScanHistoryService (Unit Tests)', () => {
       expect(qb.andWhere).toHaveBeenCalledWith('hist.checkType IN (:...visibleTypes)', {
         visibleTypes: ['barcode_lookup', 'batch_check'],
       });
+      expect(qb.orderBy).toHaveBeenCalledWith('hist.checkedAtEpoch', 'DESC', 'NULLS LAST');
+      expect(qb.addOrderBy).toHaveBeenCalledWith('hist.checkedAt', 'DESC');
+      expect(qb.addOrderBy).toHaveBeenCalledWith('hist.id', 'DESC');
       expect(qb.skip).toHaveBeenCalledWith(0);
       expect(qb.take).toHaveBeenCalledWith(12);
     });

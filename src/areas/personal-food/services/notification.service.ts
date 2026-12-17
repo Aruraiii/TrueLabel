@@ -467,22 +467,46 @@ export class NotificationService {
       };
     }
 
-    const existingDigest = await this.notificationRepo.findOne({
-      where: { userId, sourceRef: payload.sourceRef },
-    });
-    if (existingDigest) {
-      return {
-        generated: false,
-        reason: 'already_sent',
-        payload,
-        notification: existingDigest,
-      };
-    }
-
     const highlightsSummary =
       payload.highlights.length > 0
         ? ` Highlights: ${payload.highlights.join('; ')}.`
         : '';
+    const fullMessage = `${payload.summaryText}${highlightsSummary}`;
+
+    const existingDigest = await this.notificationRepo.findOne({
+      where: { userId, sourceRef: payload.sourceRef },
+    });
+    if (existingDigest) {
+      const unchanged =
+        existingDigest.title === payload.headline &&
+        existingDigest.message === fullMessage &&
+        existingDigest.severity === payload.highestSeverity;
+      if (unchanged) {
+        return {
+          generated: false,
+          reason: 'already_sent',
+          payload,
+          notification: existingDigest,
+        };
+      }
+
+      existingDigest.title = payload.headline;
+      existingDigest.message = fullMessage;
+      existingDigest.severity = payload.highestSeverity;
+      existingDigest.isRead = false;
+      existingDigest.createdAt = referenceDate;
+      const updated = await this.notificationRepo.save(existingDigest);
+
+      profile.lastDigestSentAt = referenceDate;
+      await this.profileRepo.save(profile);
+
+      return {
+        generated: true,
+        reason: 'sent',
+        payload,
+        notification: updated,
+      };
+    }
 
     const notification = await this.notificationRepo.save(
       this.notificationRepo.create({
@@ -491,7 +515,7 @@ export class NotificationService {
         type: 'weekly_digest',
         severity: payload.highestSeverity,
         title: payload.headline,
-        message: `${payload.summaryText}${highlightsSummary}`,
+        message: fullMessage,
         linkUrl: '/personal/notifications',
         isRead: false,
         sourceRef: payload.sourceRef,

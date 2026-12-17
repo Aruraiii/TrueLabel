@@ -365,7 +365,7 @@ export class WatchlistController {
           : digest === 'disabled'
             ? 'Weekly digest is currently disabled in your Dietary Profile.'
             : digest === 'already_sent'
-              ? 'Today’s weekly digest has already been generated.'
+              ? 'Today’s weekly digest is already up to date — no new alerts have arrived since it ran.'
               : null;
 
     return {

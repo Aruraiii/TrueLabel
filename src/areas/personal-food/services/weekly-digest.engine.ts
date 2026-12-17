@@ -77,6 +77,16 @@ export class WeeklyDigestEngine {
     let highestSeverity: 'info' | 'warning' | 'critical' = 'info';
     const highlights: string[] = [];
 
+    const sorted = [...qualifying].sort((a, b) => {
+      const aExpiry = a.type === 'cert_expiry' ? 1 : 0;
+      const bExpiry = b.type === 'cert_expiry' ? 1 : 0;
+      if (aExpiry !== bExpiry) return aExpiry - bExpiry;
+      const bTs = new Date(b.createdAt).getTime();
+      const aTs = new Date(a.createdAt).getTime();
+      if (bTs !== aTs) return bTs - aTs;
+      return (b.id || 0) - (a.id || 0);
+    });
+
     for (const ev of qualifying) {
       if (ev.type === 'score_change') counts.scoreChanges += 1;
       else if (ev.type === 'label_change') counts.labelChanges += 1;
@@ -91,25 +101,37 @@ export class WeeklyDigestEngine {
       } else if (ev.severity === 'warning' && highestSeverity !== 'critical') {
         highestSeverity = 'warning';
       }
+    }
 
+    for (const ev of sorted) {
       if (highlights.length < 5 && ev.title && !highlights.includes(ev.title)) {
         highlights.push(ev.title);
       }
     }
 
+    const formatCount = (n: number, singular: string, plural: string): string =>
+      `${n} ${n === 1 ? singular : plural}`;
+
     const parts: string[] = [];
     if (counts.recallsAndStatus > 0) {
-      parts.push(`${counts.recallsAndStatus} recall/status alert(s)`);
+      parts.push(formatCount(counts.recallsAndStatus, 'recall or status alert', 'recall or status alerts'));
     }
     if (counts.scoreChanges > 0) {
-      parts.push(`${counts.scoreChanges} score update(s)`);
+      parts.push(formatCount(counts.scoreChanges, 'score update', 'score updates'));
     }
     if (counts.labelChanges > 0) {
-      parts.push(`${counts.labelChanges} label change(s)`);
+      parts.push(formatCount(counts.labelChanges, 'label change', 'label changes'));
     }
     if (counts.certExpiries > 0) {
-      parts.push(`${counts.certExpiries} certification expiry notice(s)`);
+      parts.push(formatCount(counts.certExpiries, 'certification expiry notice', 'certification expiry notices'));
     }
+
+    const formattedBreakdown =
+      parts.length <= 1
+        ? parts[0] || ''
+        : parts.length === 2
+          ? `${parts[0]} and ${parts[1]}`
+          : `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
 
     const weekBucket = windowEnd.toISOString().slice(0, 10);
     return {
@@ -119,8 +141,8 @@ export class WeeklyDigestEngine {
       totalEvents: qualifying.length,
       counts,
       highestSeverity,
-      headline: `Weekly Watchlist Digest: ${qualifying.length} update(s) (${weekBucket})`,
-      summaryText: `Over the past 7 days your watched foods recorded ${parts.join(', ')}.`,
+      headline: `Weekly Watchlist Digest: ${formatCount(qualifying.length, 'update', 'updates')} (${weekBucket})`,
+      summaryText: `Over the past 7 days, your watched foods recorded ${formattedBreakdown}.`,
       highlights,
       sourceRef: `weekly_digest:${userId}:${weekBucket}`,
     };
