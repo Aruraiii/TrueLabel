@@ -11,6 +11,7 @@ import { FoodSafetyDocument } from '../../food-safety/models/food-safety-documen
 import { WatchAlertEngine } from './watch-alert.engine';
 import { WeeklyDigestEngine } from './weekly-digest.engine';
 import { OneSignalPushService } from './onesignal-push.service';
+import { AppCacheService } from '../../../common/cache/app-cache.service';
 
 describe('NotificationService (Unit Tests)', () => {
   let service: NotificationService;
@@ -20,6 +21,7 @@ describe('NotificationService (Unit Tests)', () => {
   let productRepo: any;
   let documentRepo: any;
   let oneSignalPush: any;
+  let cache: any;
 
   beforeEach(async () => {
     notificationRepo = {
@@ -49,6 +51,12 @@ describe('NotificationService (Unit Tests)', () => {
       isConfigured: jest.fn().mockReturnValue(true),
       sendToUsers: jest.fn().mockResolvedValue({ attempted: 1, sent: 1, skipped: false }),
     };
+    cache = {
+      get: jest.fn().mockResolvedValue(undefined),
+      set: jest.fn().mockResolvedValue(undefined),
+      del: jest.fn().mockResolvedValue(undefined),
+      getOrSet: jest.fn((_k: string, _ttl: number, loader: () => Promise<any>) => loader()),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -61,6 +69,7 @@ describe('NotificationService (Unit Tests)', () => {
         { provide: getRepositoryToken(FoodProduct), useValue: productRepo },
         { provide: getRepositoryToken(FoodSafetyDocument), useValue: documentRepo },
         { provide: OneSignalPushService, useValue: oneSignalPush },
+        { provide: AppCacheService, useValue: cache },
       ],
     }).compile();
 
@@ -172,6 +181,7 @@ describe('NotificationService (Unit Tests)', () => {
       expect(res.reason).toBe('sent');
       expect(notificationRepo.save).toHaveBeenCalled();
       expect(profileRepo.save).toHaveBeenCalled();
+      expect(cache.del).toHaveBeenCalledWith('preference:profile:5');
       expect(oneSignalPush.sendToUsers).toHaveBeenCalledWith(
         [5],
         expect.objectContaining({
