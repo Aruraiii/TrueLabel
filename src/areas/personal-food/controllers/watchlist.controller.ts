@@ -33,7 +33,6 @@ import {
 } from '../models/dto/watchlist-query.dto';
 
 const CHECK_TYPE_LABELS: Record<string, string> = {
-  product_view: 'Dossier check',
   barcode_lookup: 'Barcode scan',
   batch_check: 'Batch check',
 };

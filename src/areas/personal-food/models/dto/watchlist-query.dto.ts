@@ -56,8 +56,8 @@ export class SearchHistoryDto {
   q?: string;
 
   @IsOptional()
-  @IsIn(['all', 'product_view', 'barcode_lookup', 'batch_check'])
-  checkType?: 'all' | 'product_view' | 'barcode_lookup' | 'batch_check' = 'all';
+  @IsIn(['all', 'barcode_lookup', 'batch_check'])
+  checkType?: 'all' | 'barcode_lookup' | 'batch_check' = 'all';
 
   @IsOptional()
   @IsIn(['all', 'safe', 'caution', 'critical_allergen', 'banned', 'not_found'])

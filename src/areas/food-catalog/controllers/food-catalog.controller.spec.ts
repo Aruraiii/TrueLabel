@@ -4,6 +4,7 @@ import { CatalogService } from '../services/catalog.service';
 import { IngredientAnalyzerService } from '../services/ingredient-analyzer.service';
 import { FoodScoreService } from '../services/food-score.service';
 import { PreferenceService } from '../../personal-food/services/preference.service';
+import { ScanHistoryService } from '../../personal-food/services/scan-history.service';
 import { DocumentService } from '../../food-safety/services/document.service';
 
 describe('FoodCatalogController (Unit Tests)', () => {
@@ -11,6 +12,7 @@ describe('FoodCatalogController (Unit Tests)', () => {
   let catalogService: jest.Mocked<Partial<CatalogService>>;
   let preferenceService: jest.Mocked<Partial<PreferenceService>>;
   let documentService: jest.Mocked<Partial<DocumentService>>;
+  let scanHistoryService: { recordScan: jest.Mock };
 
   const mockProduct = {
     id: 1,
@@ -70,6 +72,10 @@ describe('FoodCatalogController (Unit Tests)', () => {
       hasApprovedDocument: jest.fn().mockResolvedValue(true),
     };
 
+    scanHistoryService = {
+      recordScan: jest.fn().mockResolvedValue({ id: 1 }),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       controllers: [FoodCatalogController],
       providers: [
@@ -85,6 +91,10 @@ describe('FoodCatalogController (Unit Tests)', () => {
         {
           provide: DocumentService,
           useValue: documentService,
+        },
+        {
+          provide: ScanHistoryService,
+          useValue: scanHistoryService,
         },
       ],
     }).compile();
@@ -634,6 +644,81 @@ describe('FoodCatalogController (Unit Tests)', () => {
       expect(result.detailUrl).toBeNull();
       expect(result.lookupUrl).toBe('/catalog/barcode/9999999999999');
       expect(result.catalogSearchUrl).toBe('/catalog?q=9999999999999');
+    });
+
+    it('apiLookupBarcode should record barcode_lookup with profile conflict only when record=1', async () => {
+      (catalogService.findByBarcodeWithFallback as jest.Mock).mockResolvedValue(mockProduct);
+      const mockReq = { session: { user: { id: 5, role: 'consumer' } } } as any;
+      (preferenceService.findByUserId as jest.Mock).mockResolvedValue({ id: 1, allergies: [] });
+      (preferenceService.evaluateProductConflict as jest.Mock).mockReturnValue({
+        hasConflicts: true,
+        hasAllergenConflict: false,
+        hasDietaryConflict: true,
+        hasNutritionWarning: false,
+        conflicts: [{ type: 'dietary' }, { type: 'nutrition' }],
+        matchedAllergies: [],
+        dietaryMismatches: ['Vegan'],
+        isSafeForUser: false,
+        profileConfigured: true,
+      });
+
+      await controller.apiLookupBarcode('8901234567890', mockReq);
+      expect(scanHistoryService.recordScan).not.toHaveBeenCalled();
+
+      await controller.apiLookupBarcode('8901234567890', mockReq, '1');
+      expect(scanHistoryService.recordScan).toHaveBeenCalledTimes(1);
+      expect(scanHistoryService.recordScan).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 5,
+          productId: 1,
+          barcode: '8901234567890',
+          checkType: 'barcode_lookup',
+          resultStatus: 'caution',
+          summaryText: '2 dietary or nutrition warning(s) flagged.',
+        }),
+      );
+    });
+
+    it('searchBarcode should evaluate consumer conflict before recording barcode_lookup and redirecting', async () => {
+      (catalogService.findByBarcode as jest.Mock).mockResolvedValue(mockProduct);
+      (preferenceService.findByUserId as jest.Mock).mockResolvedValue({ id: 1, allergies: [] });
+      (preferenceService.evaluateProductConflict as jest.Mock).mockReturnValue({
+        hasConflicts: true,
+        hasAllergenConflict: false,
+        hasDietaryConflict: true,
+        hasNutritionWarning: false,
+        conflicts: [{ type: 'dietary' }, { type: 'nutrition' }],
+        matchedAllergies: [],
+        dietaryMismatches: [],
+        isSafeForUser: false,
+        profileConfigured: true,
+      });
+      const mockReq = { session: { user: { id: 5, role: 'consumer' } } } as any;
+      const mockRes = { redirect: jest.fn(), render: jest.fn() } as any;
+
+      await controller.searchBarcode('8901234567890', mockRes, mockReq);
+
+      expect(scanHistoryService.recordScan).toHaveBeenCalledTimes(1);
+      expect(scanHistoryService.recordScan).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 5,
+          productId: 1,
+          checkType: 'barcode_lookup',
+          resultStatus: 'caution',
+          summaryText: '2 dietary or nutrition warning(s) flagged.',
+        }),
+      );
+      expect(mockRes.redirect).toHaveBeenCalledWith('/catalog/product/1');
+    });
+
+    it('getProductDetail should not record scan history on passive product views', async () => {
+      (catalogService.findById as jest.Mock).mockResolvedValue(mockProduct);
+      (preferenceService.findByUserId as jest.Mock).mockResolvedValue({ id: 1, allergies: [] });
+      const mockReq = { session: { user: { id: 5, role: 'consumer' } } } as any;
+
+      await controller.getProductDetail(1, mockReq);
+
+      expect(scanHistoryService.recordScan).not.toHaveBeenCalled();
     });
   });
 });

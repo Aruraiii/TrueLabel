@@ -6,7 +6,7 @@
         Scan and check history
       </h1>
       <p class="text-sm text-slate-600 dark:text-slate-300 max-w-2xl">
-        Timestamped record of every packaged food dossier, barcode lookup, and safety check you ran, with the score and profile outcome at the time of inspection.
+        Timestamped record of every barcode scan and batch safety check you ran, with the score and profile outcome at the time of inspection.
       </p>
     </div>
 
@@ -55,7 +55,6 @@
       class="min-h-[44px] px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
     >
       <option value="all" {{#unless selectedCheckType}}selected{{/unless}}>All check types</option>
-      <option value="product_view" {{#if (eq selectedCheckType 'product_view')}}selected{{/if}}>Dossier check</option>
       <option value="barcode_lookup" {{#if (eq selectedCheckType 'barcode_lookup')}}selected{{/if}}>Barcode scan</option>
       <option value="batch_check" {{#if (eq selectedCheckType 'batch_check')}}selected{{/if}}>Batch check</option>
     </select>
@@ -149,9 +148,9 @@
     {{> _pagination}}
   {{else}}
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8 text-center space-y-3">
-      <h2 class="text-base font-bold text-slate-900 dark:text-white">No scan or dossier checks recorded yet</h2>
+      <h2 class="text-base font-bold text-slate-900 dark:text-white">No scan or batch checks recorded yet</h2>
       <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-        Inspect any food product or scan a barcode in the catalog while signed in to build your private check history.
+        Scan a food barcode or run a batch safety check while signed in to build your private scan history.
       </p>
       <div class="pt-1">
         <a

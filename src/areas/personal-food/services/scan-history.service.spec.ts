@@ -41,7 +41,7 @@ describe('ScanHistoryService (Unit Tests)', () => {
         barcode: '7394376311482',
         productName: 'Oat Drink',
         productBrand: 'Oatly',
-        checkType: 'product_view',
+        checkType: 'barcode_lookup',
         resultStatus: 'safe',
         qualityScoreSnapshot: 87,
         summaryText: 'Clear against saved profile.',
@@ -59,7 +59,7 @@ describe('ScanHistoryService (Unit Tests)', () => {
         id: 42,
         userId: 5,
         barcode: '7394376311482',
-        checkType: 'product_view',
+        checkType: 'barcode_lookup',
         resultStatus: 'safe',
         checkedAtEpoch: Date.now() - 10_000,
         checkedAt: new Date(Date.now() - 6 * 60 * 60 * 1000),
@@ -72,7 +72,7 @@ describe('ScanHistoryService (Unit Tests)', () => {
         productId: 12,
         barcode: '7394376311482',
         productName: 'Oat Drink',
-        checkType: 'product_view',
+        checkType: 'barcode_lookup',
         resultStatus: 'safe',
         summaryText: 'Clear',
       });
@@ -93,7 +93,7 @@ describe('ScanHistoryService (Unit Tests)', () => {
           productId: 12,
           barcode: '7394376311482',
           productName: 'Oat Drink',
-          checkType: 'product_view',
+          checkType: 'barcode_lookup',
           resultStatus: 'safe',
           summaryText: 'Clear',
         }),
@@ -102,7 +102,7 @@ describe('ScanHistoryService (Unit Tests)', () => {
           productId: 12,
           barcode: '7394376311482',
           productName: 'Oat Drink',
-          checkType: 'product_view',
+          checkType: 'barcode_lookup',
           resultStatus: 'safe',
           summaryText: 'Clear',
         }),
@@ -138,8 +138,25 @@ describe('ScanHistoryService (Unit Tests)', () => {
       // Assert
       expect(page.total).toBe(1);
       expect(page.items).toHaveLength(1);
+      expect(qb.andWhere).toHaveBeenCalledWith('hist.checkType IN (:...visibleTypes)', {
+        visibleTypes: ['barcode_lookup', 'batch_check'],
+      });
       expect(qb.skip).toHaveBeenCalledWith(0);
       expect(qb.take).toHaveBeenCalledWith(12);
+    });
+
+    it('should restrict countUserHistory to visible check types', async () => {
+      const total = await service.countUserHistory(5);
+      expect(total).toBe(4);
+      expect(historyRepo.count).toHaveBeenCalledWith({
+        where: {
+          userId: 5,
+          checkType: expect.objectContaining({
+            _type: 'in',
+            _value: ['barcode_lookup', 'batch_check'],
+          }),
+        },
+      });
     });
 
     it('should throw NotFoundException or ForbiddenException on unauthorized delete', async () => {

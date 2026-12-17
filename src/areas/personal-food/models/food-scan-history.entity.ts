@@ -7,7 +7,7 @@ import {
   Index,
 } from 'typeorm';
 
-export type ScanCheckType = 'product_view' | 'barcode_lookup' | 'batch_check';
+export type ScanCheckType = 'barcode_lookup' | 'batch_check';
 export type ScanResultStatus =
   | 'safe'
   | 'caution'
@@ -37,7 +37,7 @@ export class FoodScanHistory {
   @Column({ type: 'varchar', length: 150, nullable: true })
   productBrand: string | null;
 
-  @Column({ type: 'varchar', length: 30, default: 'product_view' })
+  @Column({ type: 'varchar', length: 30, default: 'barcode_lookup' })
   checkType: ScanCheckType;
 
   @Column({ type: 'varchar', length: 30, default: 'safe' })

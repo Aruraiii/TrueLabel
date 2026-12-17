@@ -528,6 +528,7 @@ export class FoodCatalogController {
   async apiLookupBarcode(
     @Param('barcode') barcode: string,
     @Req() req: Request,
+    @Query('record') record?: string,
   ) {
     const cleanBarcode = BarcodeOcrParser.normalizeBarcode(barcode);
     if (!cleanBarcode) {
@@ -550,12 +551,24 @@ export class FoodCatalogController {
         ? await this.catalogService.findByBarcodeWithFallback(cleanBarcode)
         : await this.catalogService.findByBarcode(cleanBarcode);
 
+    const consumerUser =
+      req.session?.user?.role === 'consumer' ? req.session.user : null;
+
     let userConflict = null;
-    if (product && req.session?.user?.role === 'consumer') {
-      const userProfile = await this.preferenceService.findByUserId(req.session.user.id);
+    if (product && consumerUser) {
+      const userProfile = await this.preferenceService.findByUserId(consumerUser.id);
       if (userProfile) {
         userConflict = this.preferenceService.evaluateProductConflict(userProfile, product);
       }
+    }
+
+    if (record === '1' && consumerUser && this.scanHistoryService) {
+      await this.recordBarcodeLookupScan(
+        consumerUser.id,
+        product,
+        userConflict,
+        cleanBarcode,
+      );
     }
 
     const resolvedBarcode = product ? product.barcode : cleanBarcode;
@@ -588,6 +601,83 @@ export class FoodCatalogController {
     };
   }
 
+  private evaluateBarcodeScanOutcome(
+    product: any,
+    conflictEvaluation: any,
+  ): { resultStatus: ScanResultStatus; summaryText: string } {
+    if (product.status === 'banned') {
+      return {
+        resultStatus: 'banned',
+        summaryText: `Barcode lookup flagged regulatory ban (${product.banReason || 'quarantined'}).`,
+      };
+    }
+    if (conflictEvaluation?.hasAllergenConflict) {
+      return {
+        resultStatus: 'critical_allergen',
+        summaryText: `Critical allergen match: ${(conflictEvaluation.matchedAllergies || []).join(', ')}.`,
+      };
+    }
+    if (
+      conflictEvaluation?.hasDietaryConflict ||
+      conflictEvaluation?.hasNutritionWarning
+    ) {
+      return {
+        resultStatus: 'caution',
+        summaryText: `${conflictEvaluation.conflicts.length} dietary or nutrition warning(s) flagged.`,
+      };
+    }
+    if (conflictEvaluation?.profileConfigured) {
+      return {
+        resultStatus: 'safe',
+        summaryText: `Barcode lookup matched ${product.name} (${product.qualityScore}/100); clear against saved profile.`,
+      };
+    }
+    return {
+      resultStatus: 'safe',
+      summaryText: `Barcode lookup matched ${product.name} (${product.qualityScore}/100).`,
+    };
+  }
+
+  private async recordBarcodeLookupScan(
+    userId: number,
+    product: any,
+    conflictEvaluation: any,
+    rawBarcode: string,
+  ): Promise<void> {
+    if (!this.scanHistoryService) return;
+
+    if (product) {
+      const { resultStatus, summaryText } = this.evaluateBarcodeScanOutcome(
+        product,
+        conflictEvaluation,
+      );
+      await this.scanHistoryService.recordScan({
+        userId,
+        productId: product.id,
+        barcode: product.barcode,
+        productName: product.name,
+        productBrand: product.brand,
+        checkType: 'barcode_lookup',
+        resultStatus,
+        qualityScoreSnapshot: product.qualityScore ?? null,
+        summaryText,
+      });
+      return;
+    }
+
+    await this.scanHistoryService.recordScan({
+      userId,
+      productId: null,
+      barcode: rawBarcode,
+      productName: 'Unregistered barcode lookup',
+      productBrand: null,
+      checkType: 'barcode_lookup',
+      resultStatus: 'not_found',
+      qualityScoreSnapshot: null,
+      summaryText: `No food record matched barcode "${rawBarcode}".`,
+    });
+  }
+
   /**
    * Barcode Search: Direct lookup or Request-to-Add page
    */
@@ -607,36 +697,27 @@ export class FoodCatalogController {
 
     if (product) {
       if (consumerUser && this.scanHistoryService) {
-        await this.scanHistoryService.recordScan({
-          userId: consumerUser.id,
-          productId: product.id,
-          barcode: product.barcode,
-          productName: product.name,
-          productBrand: product.brand,
-          checkType: 'barcode_lookup',
-          resultStatus: product.status === 'banned' ? 'banned' : 'safe',
-          qualityScoreSnapshot: product.qualityScore ?? null,
-          summaryText:
-            product.status === 'banned'
-              ? `Barcode lookup flagged regulatory ban (${product.banReason || 'quarantined'}).`
-              : `Barcode lookup matched ${product.name} (${product.qualityScore}/100).`,
-        });
+        const userProfile = await this.preferenceService.findByUserId(consumerUser.id);
+        const conflictEvaluation = userProfile
+          ? this.preferenceService.evaluateProductConflict(userProfile, product)
+          : null;
+        await this.recordBarcodeLookupScan(
+          consumerUser.id,
+          product,
+          conflictEvaluation,
+          cleanBarcode,
+        );
       }
       return res.redirect(`/catalog/product/${product.id}`);
     }
 
     if (consumerUser && this.scanHistoryService) {
-      await this.scanHistoryService.recordScan({
-        userId: consumerUser.id,
-        productId: null,
-        barcode: barcode.trim(),
-        productName: 'Unregistered barcode lookup',
-        productBrand: null,
-        checkType: 'barcode_lookup',
-        resultStatus: 'not_found',
-        qualityScoreSnapshot: null,
-        summaryText: `No food record matched barcode "${barcode.trim()}".`,
-      });
+      await this.recordBarcodeLookupScan(
+        consumerUser.id,
+        null,
+        null,
+        barcode.trim(),
+      );
     }
 
     return res.render('areas/food-catalog/views/not-found', {
@@ -717,45 +798,6 @@ export class FoodCatalogController {
         userProfile,
         product,
       );
-
-      if (this.scanHistoryService && !success && !error) {
-        let resultStatus: ScanResultStatus = 'safe';
-        let summaryText = `Checked ${product.name}; clear against saved profile.`;
-        if (product.status === 'banned') {
-          resultStatus = 'banned';
-          summaryText = `Product under regulatory ban (${product.banReason || 'quarantined'}).`;
-        } else if (conflictEvaluation?.hasAllergenConflict) {
-          resultStatus = 'critical_allergen';
-          summaryText = `Critical allergen match: ${(conflictEvaluation.matchedAllergies || []).join(', ')}.`;
-        } else if (
-          conflictEvaluation?.hasDietaryConflict ||
-          conflictEvaluation?.hasNutritionWarning
-        ) {
-          resultStatus = 'caution';
-          summaryText = `${conflictEvaluation.conflicts.length} dietary or nutrition warning(s) flagged.`;
-        } else if (!conflictEvaluation?.profileConfigured) {
-          summaryText = `Viewed dossier (${scoreBreakdown?.totalScore ?? product.qualityScore}/100).`;
-        }
-
-        const recordPromise = this.scanHistoryService.recordScan({
-          userId,
-          productId: product.id,
-          barcode: product.barcode,
-          productName: product.name,
-          productBrand: product.brand,
-          checkType: 'product_view',
-          resultStatus,
-          qualityScoreSnapshot: scoreBreakdown?.totalScore ?? product.qualityScore ?? null,
-          summaryText,
-        });
-
-        // Await in test mode for deterministic E2E; dispatch non-blockingly in runtime
-        if (process.env.NODE_ENV === 'test' || process.env.DB_TYPE === 'sqljs') {
-          await recordPromise;
-        } else {
-          void recordPromise.catch(() => undefined);
-        }
-      }
     }
 
     // Feature F18: Dual-Basis Nutrition & Dietary Compatibility Checker
