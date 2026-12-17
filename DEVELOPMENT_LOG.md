@@ -1,3 +1,4 @@
+
 # TrueLabel Development & Execution Log
 
 ## Project Information
@@ -1918,3 +1919,26 @@
    - `npm test`: **60/60 unit test suites passed, 543/543 tests passed** (including expanded `src/areas/food-catalog/services/barcode-decoder.spec.ts` covering alphanumeric Code-128, defocused sub-pixel frames, clipped quiet-zone rejection, and dense stripe noise rejection).
    - `npm run build` (`build:css` + `nest build`): Passed.
    - `npx jest --config ./test/jest-e2e.json --runInBand catalog.e2e-spec.ts`: **1/1 E2E suite passed, 17/17 tests passed**.
+
+
+---
+
+### Entry 093 | 2026-12-17 12:31:00 +06:00 | Sprint 3 Member A Deliverables: F21 Formulation Version Tracking & N6 Health Blog/Vlog
+
+**What**: Completed all remaining Member A (`shovon05`) features for Sprint 3 — **Feature F21 (Formulation & Label Change Tracking)** and **Feature N6 (Health & Food Blog/Vlog)** — adhering to `PROJECT_RULES.md`, strict MVC separation, and `frontend-design` standards:
+1. **Feature F21 — Formulation & Label Change Tracking (`src/areas/food-catalog/`)**:
+   - Created `FoodProductVersion` entity (`food_product_versions`) storing immutable snapshots of ingredients, nutrition facts, dietary tags, serving size, quality score, and `FoodScoreSnapshot` link (`versionId`).
+   - Built pure zero-DB `FormulationDiffEngine` (`formulation-diff.engine.ts`) computing ingredient additions/removals, highlighting newly introduced allergens and flagged additives, nutrition per-100g deltas, dietary tag changes, and score deltas.
+   - Built `ProductVersionService` (`product-version.service.ts`) with DB-paginated version history, baseline v1 preservation, and version comparison; integrated into `CatalogService.create()` / `update()` and `FoodScoreService.evaluateAndSyncProduct()` so new versions rescore without overwriting prior snapshots.
+   - Added `GET /catalog/product/:id/versions` (`FoodCatalogController`), mobile-first `versions.hbs` diff viewer, `changeSummary` note input in `edit.hbs`, and version history link in `detail.hbs`.
+2. **Feature N6 — Health & Food Blog/Vlog (`src/areas/content/`)**:
+   - Created `content` MVC Area (`BlogCategory`, `BlogPost` entities, DTOs, `BlogContentEngine`, `BlogService`, `BlogController`, `ContentModule`) registered in `AppModule` and `database.config.ts`.
+   - Enforced `draft -> scheduled -> published -> archived` lifecycle transitions, automatic publishing of due scheduled posts (`scheduledAt <= now`), strict YouTube/Vimeo allowed-host embed normalization (`youtube-nocookie.com` / `player.vimeo.com`), XSS-safe body HTML rendering, related catalog food links, and admin-only editorial routes (`/blog/admin*`).
+   - Created mobile-first light/dark Handlebars views (`index.hbs`, `article.hbs`, `admin.hbs`, `form.hbs`), wired navigation links in `navbar.hbs`, `footer.hbs`, and `admin.hbs`, added SQL migration `database/migrations/20261217_f21_n6_versions_and_blog.sql`, and seeded initial categories & posts in `SeedService`.
+3. **Handlebars Helper Fix (`src/main.ts`, `test/e2e-helper.ts`)**:
+   - Registered `formatDate` helper globally for consistent `YYYY-MM-DD` date rendering across views and E2E tests.
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit`: Passed (exit code 0).
+  - `npm run build` (`build:css` + `nest build`): Passed (exit code 0).
+  - `npm test -- --passWithNoTests`: **65/65 unit test suites passed, 572/572 tests passed** (including `formulation-diff.engine.spec.ts`, `product-version.service.spec.ts`, `blog-content.engine.spec.ts`, `blog.service.spec.ts`, and `blog.controller.spec.ts`).
+  - `DB_TYPE=sqljs NODE_ENV=test DB_DATABASE=:memory: npm run test:e2e -- --runInBand f21-n6-sprint3`: **1/1 E2E suite passed, 4/4 tests passed**.

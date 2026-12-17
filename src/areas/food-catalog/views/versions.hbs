@@ -1,0 +1,305 @@
+<div class="max-w-6xl mx-auto px-3 sm:px-4 py-6 sm:py-8 space-y-6">
+  <!-- Dossier Header -->
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#E0DCCB] dark:border-emerald-950">
+    <div class="space-y-2">
+      <a href="/catalog/product/{{product.id}}" class="tl-btn tl-btn-sm tl-btn-subtle inline-flex items-center">
+        &larr; Back to product dossier
+      </a>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+        Formulation &amp; label history
+      </h1>
+      <p class="text-sm text-slate-600 dark:text-slate-300">
+        {{product.name}} by <span class="font-semibold">{{product.brand}}</span>
+        <span class="font-mono text-xs text-slate-500 dark:text-slate-400 ml-2">Barcode {{product.barcode}}</span>
+      </p>
+    </div>
+
+    {{#if isOwner}}
+      <a href="/catalog/manage/{{product.id}}/edit" class="tl-btn tl-btn-dark tl-btn-sm shrink-0">
+        Edit formulation
+      </a>
+    {{/if}}
+  </div>
+
+  <!-- Version Diff Comparison Workbench -->
+  {{#if comparison}}
+    <section class="bg-white dark:bg-[#0f1d17] border border-[#E0DCCB] dark:border-emerald-900/70 rounded-2xl p-4 sm:p-6 space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-emerald-950">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white">
+            Compare versions v{{comparison.diff.fromVersion}} to v{{comparison.diff.toVersion}}
+          </h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Each edit creates an immutable label snapshot and rescores the product without overwriting prior history.
+          </p>
+        </div>
+
+        <form action="/catalog/product/{{product.id}}/versions" method="GET" class="flex flex-wrap items-center gap-2">
+          <label for="from-select" class="text-xs font-semibold text-slate-600 dark:text-slate-300">From</label>
+          <select
+            id="from-select"
+            name="from"
+            class="min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-slate-100"
+          >
+            {{#each versionNumbers}}
+              <option value="{{this}}" {{#if (eq this ../selectedFrom)}}selected{{/if}}>v{{this}}</option>
+            {{/each}}
+          </select>
+
+          <label for="to-select" class="text-xs font-semibold text-slate-600 dark:text-slate-300">To</label>
+          <select
+            id="to-select"
+            name="to"
+            class="min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-slate-100"
+          >
+            {{#each versionNumbers}}
+              <option value="{{this}}" {{#if (eq this ../selectedTo)}}selected{{/if}}>v{{this}}</option>
+            {{/each}}
+          </select>
+
+          <button type="submit" class="tl-btn tl-btn-dark tl-btn-sm">
+            Compare versions
+          </button>
+        </form>
+      </div>
+
+      <!-- Highlighted New Allergens & Flagged Additives -->
+      {{#if (or comparison.diff.newAllergens.length comparison.diff.newFlaggedAdditives.length)}}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {{#if comparison.diff.newAllergens.length}}
+            <div class="tl-severity-card border-l-4 border-l-rose-600 bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/70 rounded-xl p-4 space-y-2">
+              <h3 class="text-sm font-bold text-rose-900 dark:text-rose-200">
+                New allergens introduced ({{comparison.diff.newAllergens.length}})
+              </h3>
+              <ul class="space-y-1.5 text-xs text-rose-800 dark:text-rose-200">
+                {{#each comparison.diff.newAllergens}}
+                  <li class="flex flex-wrap items-center justify-between gap-2 bg-white/80 dark:bg-slate-900/70 px-3 py-2 rounded-lg border border-rose-200/70 dark:border-rose-900/60">
+                    <span class="font-semibold">{{this.name}}</span>
+                    <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-900/70 text-rose-800 dark:text-rose-200">
+                      {{#if this.allergenType}}Allergen: {{this.allergenType}}{{else}}Declared allergen{{/if}}
+                    </span>
+                  </li>
+                {{/each}}
+              </ul>
+            </div>
+          {{/if}}
+
+          {{#if comparison.diff.newFlaggedAdditives.length}}
+            <div class="tl-severity-card border-l-4 border-l-amber-600 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/70 rounded-xl p-4 space-y-2">
+              <h3 class="text-sm font-bold text-amber-900 dark:text-amber-200">
+                New flagged additives ({{comparison.diff.newFlaggedAdditives.length}})
+              </h3>
+              <ul class="space-y-1.5 text-xs text-amber-900 dark:text-amber-200">
+                {{#each comparison.diff.newFlaggedAdditives}}
+                  <li class="flex flex-wrap items-center justify-between gap-2 bg-white/80 dark:bg-slate-900/70 px-3 py-2 rounded-lg border border-amber-200/70 dark:border-amber-900/60">
+                    <span class="font-semibold">
+                      {{this.name}}{{#if this.additiveCode}} ({{this.additiveCode}}){{/if}}
+                    </span>
+                    <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200">
+                      {{this.hazardLevel}}
+                    </span>
+                  </li>
+                {{/each}}
+              </ul>
+            </div>
+          {{/if}}
+        </div>
+      {{/if}}
+
+      <!-- Summary Strip: Score & Serving Deltas -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div class="p-3.5 rounded-xl bg-ff-paper dark:bg-slate-900/70 border border-[#E0DCCB] dark:border-slate-800">
+          <div class="text-slate-500 dark:text-slate-400 font-medium">Quality score change</div>
+          <div class="mt-1 font-mono text-base font-bold text-slate-900 dark:text-white">
+            {{#if (ne comparison.diff.previousScore null)}}{{comparison.diff.previousScore}}{{else}}—{{/if}}
+            &rarr;
+            {{#if (ne comparison.diff.currentScore null)}}{{comparison.diff.currentScore}}{{else}}—{{/if}}
+            {{#if (ne comparison.diff.scoreDelta null)}}
+              <span class="ml-1.5 text-xs {{#if (gt comparison.diff.scoreDelta 0)}}text-emerald-700 dark:text-emerald-400{{else}}{{#if (lt comparison.diff.scoreDelta 0)}}text-rose-700 dark:text-rose-400{{else}}text-slate-500{{/if}}{{/if}}">
+                ({{#if (gt comparison.diff.scoreDelta 0)}}+{{/if}}{{comparison.diff.scoreDelta}} pts)
+              </span>
+            {{/if}}
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-ff-paper dark:bg-slate-900/70 border border-[#E0DCCB] dark:border-slate-800">
+          <div class="text-slate-500 dark:text-slate-400 font-medium">Serving size</div>
+          <div class="mt-1 font-mono text-base font-bold text-slate-900 dark:text-white">
+            {{#if comparison.diff.servingChanged}}
+              {{comparison.diff.previousServingLabel}} &rarr; {{comparison.diff.currentServingLabel}}
+            {{else}}
+              {{comparison.diff.currentServingLabel}} (unchanged)
+            {{/if}}
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-ff-paper dark:bg-slate-900/70 border border-[#E0DCCB] dark:border-slate-800">
+          <div class="text-slate-500 dark:text-slate-400 font-medium">Dietary tag updates</div>
+          <div class="mt-1 text-slate-800 dark:text-slate-200">
+            {{#if (or comparison.diff.addedDietaryTags.length comparison.diff.removedDietaryTags.length)}}
+              {{#each comparison.diff.addedDietaryTags}}
+                <span class="inline-block mr-1 mb-1 px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-medium">+{{this}}</span>
+              {{/each}}
+              {{#each comparison.diff.removedDietaryTags}}
+                <span class="inline-block mr-1 mb-1 px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 font-medium line-through">{{this}}</span>
+              {{/each}}
+            {{else}}
+              <span class="text-slate-500 dark:text-slate-400">No dietary tag changes</span>
+            {{/if}}
+          </div>
+        </div>
+      </div>
+
+      <!-- Two-Column Asymmetric Diff: Ingredients (5) & Nutrition Label (7) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 space-y-4">
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Ingredient list changes</h3>
+
+          {{#if comparison.diff.addedIngredients.length}}
+            <div class="space-y-1.5">
+              <div class="text-xs font-semibold text-emerald-800 dark:text-emerald-300">Added in v{{comparison.diff.toVersion}}</div>
+              <ul class="space-y-1.5">
+                {{#each comparison.diff.addedIngredients}}
+                  <li class="px-3 py-2 rounded-lg text-xs bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2">
+                    <span class="font-medium">+ {{this.name}}</span>
+                    {{#if this.isAllergen}}
+                      <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200">Allergen</span>
+                    {{else if this.isFlaggedAdditive}}
+                      <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">Flagged</span>
+                    {{/if}}
+                  </li>
+                {{/each}}
+              </ul>
+            </div>
+          {{/if}}
+
+          {{#if comparison.diff.removedIngredients.length}}
+            <div class="space-y-1.5">
+              <div class="text-xs font-semibold text-rose-800 dark:text-rose-300">Removed from v{{comparison.diff.fromVersion}}</div>
+              <ul class="space-y-1.5">
+                {{#each comparison.diff.removedIngredients}}
+                  <li class="px-3 py-2 rounded-lg text-xs bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-900 dark:text-rose-200 line-through">
+                    {{this.name}}
+                  </li>
+                {{/each}}
+              </ul>
+            </div>
+          {{/if}}
+
+          {{#unless (or comparison.diff.addedIngredients.length comparison.diff.removedIngredients.length)}}
+            <p class="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/50 p-3 rounded-lg border border-slate-200 dark:border-slate-800">
+              No ingredients were added or removed between v{{comparison.diff.fromVersion}} and v{{comparison.diff.toVersion}}.
+            </p>
+          {{/unless}}
+
+          {{#if comparison.diff.unchangedIngredients.length}}
+            <details class="text-xs text-slate-600 dark:text-slate-300">
+              <summary class="cursor-pointer font-semibold py-1.5 hover:text-slate-900 dark:hover:text-white">
+                Unchanged ingredients ({{comparison.diff.unchangedIngredients.length}})
+              </summary>
+              <ul class="mt-2 space-y-1 pl-3 border-l-2 border-slate-200 dark:border-slate-700">
+                {{#each comparison.diff.unchangedIngredients}}
+                  <li>{{this.name}}</li>
+                {{/each}}
+              </ul>
+            </details>
+          {{/if}}
+        </div>
+
+        <div class="lg:col-span-7 space-y-3">
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Nutrition label comparison (per 100g / 100ml)</h3>
+          {{#if comparison.diff.nutritionDiffs.length}}
+            <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th class="px-3 py-2.5 font-semibold">Nutrient</th>
+                    <th class="px-3 py-2.5 font-semibold font-mono">v{{comparison.diff.fromVersion}}</th>
+                    <th class="px-3 py-2.5 font-semibold font-mono">v{{comparison.diff.toVersion}}</th>
+                    <th class="px-3 py-2.5 font-semibold font-mono">Delta</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  {{#each comparison.diff.nutritionDiffs}}
+                    <tr>
+                      <td class="px-3 py-2.5 font-medium text-slate-900 dark:text-slate-100">{{this.nutrient}}</td>
+                      <td class="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">
+                        {{#if (ne this.previousAmount null)}}{{this.previousAmount}} {{this.unit}}{{else}}—{{/if}}
+                      </td>
+                      <td class="px-3 py-2.5 font-mono text-slate-900 dark:text-white font-semibold">
+                        {{#if (ne this.currentAmount null)}}{{this.currentAmount}} {{this.unit}}{{else}}—{{/if}}
+                      </td>
+                      <td class="px-3 py-2.5 font-mono whitespace-nowrap">
+                        <span class="px-2 py-0.5 rounded text-[11px] {{#if (eq this.status 'increased')}}bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300{{else if (eq this.status 'decreased')}}bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300{{else if (eq this.status 'added')}}bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-300{{else if (eq this.status 'removed')}}bg-rose-50 text-rose-800 dark:bg-rose-950 dark:text-rose-300{{else}}text-slate-400{{/if}}">
+                          {{this.deltaFormatted}}
+                        </span>
+                      </td>
+                    </tr>
+                  {{/each}}
+                </tbody>
+              </table>
+            </div>
+          {{else}}
+            <p class="text-xs text-slate-500 dark:text-slate-400">No nutrition facts recorded on these versions.</p>
+          {{/if}}
+        </div>
+      </div>
+    </section>
+  {{else}}
+    <section class="bg-white dark:bg-[#0f1d17] border border-[#E0DCCB] dark:border-emerald-900/70 rounded-2xl p-5 text-sm text-slate-700 dark:text-slate-300">
+      <h2 class="font-bold text-slate-900 dark:text-white">Initial formulation baseline recorded</h2>
+      <p class="mt-1 text-xs text-slate-600 dark:text-slate-400">
+        This product currently has one recorded formulation version (v1). When the manufacturer or an administrator updates its ingredients, nutrition panel, or dietary tags, a new version will be recorded and side-by-side diffs will appear here automatically.
+      </p>
+    </section>
+  {{/if}}
+
+  <!-- Paginated Version Timeline -->
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 dark:text-white">Recorded formulation versions ({{pagination.total}})</h2>
+
+    <div class="space-y-3">
+      {{#each versions}}
+        <article class="bg-white dark:bg-[#0f1d17] border border-[#E0DCCB] dark:border-emerald-900/70 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-full bg-ff-forest text-white dark:bg-emerald-800">
+                v{{this.versionNumber}}
+              </span>
+              <span class="text-sm font-semibold text-slate-900 dark:text-white">
+                {{#if this.changeSummary}}{{this.changeSummary}}{{else}}Formulation snapshot{{/if}}
+              </span>
+              {{#if (ne this.qualityScore null)}}
+                <span class="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">
+                  Score: {{this.qualityScore}}/100
+                </span>
+              {{/if}}
+            </div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-4 gap-y-1">
+              <span>Recorded {{formatDate this.createdAt}}</span>
+              <span>{{this.ingredientCount}} ingredients</span>
+              <span>{{this.allergenCount}} allergens</span>
+              <span>{{this.flaggedAdditiveCount}} flagged additives</span>
+              <span>Serving: {{this.servingSize}}{{this.servingUnit}}</span>
+            </div>
+          </div>
+
+          {{#if (gt ../pagination.total 1)}}
+            <a
+              href="/catalog/product/{{../product.id}}/versions?from={{this.versionNumber}}&to={{../selectedTo}}"
+              class="tl-btn tl-btn-sm tl-btn-secondary shrink-0"
+            >
+              Diff against latest
+            </a>
+          {{/if}}
+        </article>
+      {{/each}}
+    </div>
+
+    {{> _pagination}}
+  </section>
+
+  <p class="text-[11px] text-slate-500 dark:text-slate-400 border-t border-[#E0DCCB] dark:border-emerald-950 pt-4">
+    Informational notice: Formulation version records reflect manufacturer-submitted label data and administrative food rule evaluations at the time of each snapshot. Always verify physical packaging before consumption, especially for severe allergies.
+  </p>
+</div>

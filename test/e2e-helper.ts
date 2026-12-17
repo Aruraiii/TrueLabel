@@ -44,6 +44,12 @@ export function configureE2eApp(app: INestApplication): void {
   hbs.registerHelper('add', (a, b) => Number(a) + Number(b));
   hbs.registerHelper('subtract', (a, b) => Number(a) - Number(b));
   hbs.registerHelper('urlEncode', (val: any) => encodeURIComponent(String(val || '')));
+  hbs.registerHelper('formatDate', (val: any) => {
+    if (!val) return '';
+    const d = val instanceof Date ? val : new Date(val);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toISOString().slice(0, 10);
+  });
   hbs.registerHelper('shortDisplayName', (name: any) => shortDisplayName(name));
   hbs.registerHelper('barcodeSvg', (barcode: any, mode?: any) => {
     const isCompact = mode === 'compact';

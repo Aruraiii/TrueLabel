@@ -462,6 +462,7 @@ export class FoodScoreService {
       forceSnapshot?: boolean;
       suppliedRules?: FoodRule[];
       suppliedConfig?: ScoringWeights;
+      versionId?: number | null;
     },
   ): Promise<{
     breakdown: FoodScoreBreakdown;
@@ -469,6 +470,7 @@ export class FoodScoreService {
     config: ScoringWeights;
     updatedProductScore: boolean;
     snapshotCreated: boolean;
+    savedSnapshotId?: number | null;
   }> {
     const trigger: ScoreTrigger = options?.trigger || 'manual';
     const config = options?.suppliedConfig ?? (await this.getActiveConfig());
@@ -512,7 +514,7 @@ export class FoodScoreService {
 
       if (changed) {
         const snapshot = this.snapshotRepo.create(
-          this.buildSnapshotPayload(product.id, breakdown, trigger),
+          this.buildSnapshotPayload(product.id, breakdown, trigger, options?.versionId ?? null),
         );
         const savedSnapshot = await this.snapshotRepo.save(snapshot);
         savedSnapshotId = savedSnapshot?.id ?? null;
@@ -555,6 +557,7 @@ export class FoodScoreService {
       config,
       updatedProductScore,
       snapshotCreated,
+      savedSnapshotId,
     };
   }
 
@@ -1454,13 +1457,14 @@ export class FoodScoreService {
     productId: number,
     breakdown: FoodScoreBreakdown,
     trigger: ScoreTrigger,
+    versionId: number | null = null,
   ): Partial<FoodScoreSnapshot> {
     const getComp = (key: ScoreComponentKey) =>
       breakdown.components.find((c) => c.key === key)?.score ?? 0;
 
     return {
       productId,
-      versionId: null,
+      versionId,
       totalScore: breakdown.totalScore,
       tierNumber: breakdown.tierNumber,
       ingredientScore: getComp('ingredient'),

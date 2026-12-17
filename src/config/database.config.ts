@@ -6,6 +6,7 @@ import { Ingredient } from '../areas/food-catalog/models/ingredient.entity';
 import { NutritionFact } from '../areas/food-catalog/models/nutrition-fact.entity';
 import { ScoringConfig } from '../areas/food-catalog/models/scoring-config.entity';
 import { FoodScoreSnapshot } from '../areas/food-catalog/models/food-score-snapshot.entity';
+import { FoodProductVersion } from '../areas/food-catalog/models/food-product-version.entity';
 import { PreferenceProfile } from '../areas/personal-food/models/preference-profile.entity';
 import { WatchlistItem } from '../areas/personal-food/models/watchlist-item.entity';
 import { FoodScanHistory } from '../areas/personal-food/models/food-scan-history.entity';
@@ -20,6 +21,8 @@ import { FoodRule } from '../areas/admin/models/food-rule.entity';
 import { DietTemplate } from '../areas/diet/models/diet-template.entity';
 import { DietPlan } from '../areas/diet/models/diet-plan.entity';
 import { DietPlanItem } from '../areas/diet/models/diet-plan-item.entity';
+import { BlogPost } from '../areas/content/models/blog-post.entity';
+import { BlogCategory } from '../areas/content/models/blog-category.entity';
 
 import { CommunityPost, PostComment, PostReaction, CommunityContentFlag } from '../areas/community/models/community-post.entity';
 
@@ -32,6 +35,7 @@ const ALL_ENTITIES = [
   NutritionFact,
   ScoringConfig,
   FoodScoreSnapshot,
+  FoodProductVersion,
   PreferenceProfile,
   WatchlistItem,
   FoodScanHistory,
@@ -47,6 +51,8 @@ const ALL_ENTITIES = [
   DietTemplate,
   DietPlan,
   DietPlanItem,
+  BlogPost,
+  BlogCategory,
 ];
 
 export const getDatabaseConfig = (): TypeOrmModuleOptions => {

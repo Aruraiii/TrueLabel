@@ -21,6 +21,7 @@ import { CatalogService } from '../services/catalog.service';
 import { buildScoreMeterViewModel } from '../services/score-presentation.helper';
 import { IngredientAnalyzerService } from '../services/ingredient-analyzer.service';
 import { FoodScoreBreakdown, FoodScoreService, ScoreHistoryViewItem } from '../services/food-score.service';
+import { ProductVersionService } from '../services/product-version.service';
 import { PreferenceService } from '../../personal-food/services/preference.service';
 import {
   CompatibilityBasis,
@@ -55,6 +56,7 @@ export class FoodCatalogController {
     @Optional() private readonly scanHistoryService?: ScanHistoryService,
     @Optional() private readonly compatibilityChecker?: CompatibilityCheckerService,
     @Optional() private readonly recommendationService?: RecommendationService,
+    @Optional() private readonly productVersionService?: ProductVersionService,
   ) {}
 
   private get analyzer(): IngredientAnalyzerService {
@@ -778,6 +780,10 @@ export class FoodCatalogController {
       product.status,
     );
 
+    const versionCount = this.productVersionService
+      ? await this.productVersionService.countVersions(product.id).catch(() => 0)
+      : 0;
+
     return {
       title: `${product.name} (${product.brand}) — TrueLabel`,
       activeNav: 'catalog',
@@ -786,6 +792,7 @@ export class FoodCatalogController {
       scoreBreakdown,
       scoreMeter,
       scoreHistory,
+      versionCount,
       scoringConfig,
       allergens,
       additives,
@@ -812,6 +819,70 @@ export class FoodCatalogController {
       }).replace(/</g, '\\u003c'),
       success: success ? decodeURIComponent(success) : null,
       error: error ? decodeURIComponent(error) : null,
+    };
+  }
+
+  /**
+   * Feature F21: Formulation & Label Version History + Diff Viewer
+   */
+  @Get('product/:id/versions')
+  @Render('areas/food-catalog/views/versions')
+  async getVersionHistory(
+    @Param('id', ParseIntPipe) id: number,
+    @Query('from') fromParam: string | undefined,
+    @Query('to') toParam: string | undefined,
+    @Query('page') pageParam: string | undefined,
+    @Req() req: Request,
+  ) {
+    const product = await this.catalogService.findById(id);
+    if (this.productVersionService) {
+      await this.productVersionService.ensureBaselineVersion(product);
+    }
+
+    const page = Math.max(1, Number(pageParam) || 1);
+    const fromVersion = fromParam ? Number(fromParam) : undefined;
+    const toVersion = toParam ? Number(toParam) : undefined;
+
+    const [versions, versionNumbers, comparison] = this.productVersionService
+      ? await Promise.all([
+          this.productVersionService.getVersionHistory(id, page, 10),
+          this.productVersionService.getVersionNumbers(id),
+          this.productVersionService.compareVersions(id, fromVersion, toVersion),
+        ])
+      : [
+          {
+            items: [],
+            total: 0,
+            page: 1,
+            limit: 10,
+            totalPages: 1,
+            hasNextPage: false,
+            hasPrevPage: false,
+          },
+          [],
+          null,
+        ];
+
+    const startItem = versions.total === 0 ? 0 : (versions.page - 1) * versions.limit + 1;
+    const endItem = Math.min(versions.total, versions.page * versions.limit);
+
+    return {
+      title: `Formulation history: ${product.name} — TrueLabel`,
+      activeNav: 'catalog',
+      product,
+      versions: versions.items,
+      versionNumbers,
+      comparison,
+      selectedFrom: comparison?.fromItem.versionNumber ?? null,
+      selectedTo: comparison?.toItem.versionNumber ?? null,
+      pagination: {
+        ...versions,
+        startItem,
+        endItem,
+        prevPage: versions.page - 1,
+        nextPage: versions.page + 1,
+      },
+      user: req.session?.user || null,
     };
   }
 

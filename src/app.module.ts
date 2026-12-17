@@ -30,6 +30,7 @@ import { Ingredient } from './areas/food-catalog/models/ingredient.entity';
 import { NutritionFact } from './areas/food-catalog/models/nutrition-fact.entity';
 import { ScoringConfig } from './areas/food-catalog/models/scoring-config.entity';
 import { FoodScoreSnapshot } from './areas/food-catalog/models/food-score-snapshot.entity';
+import { FoodProductVersion } from './areas/food-catalog/models/food-product-version.entity';
 import { PreferenceProfile } from './areas/personal-food/models/preference-profile.entity';
 import { WatchlistItem } from './areas/personal-food/models/watchlist-item.entity';
 import { FoodScanHistory } from './areas/personal-food/models/food-scan-history.entity';
@@ -42,6 +43,9 @@ import { DietModule } from './areas/diet/diet.module';
 import { DietTemplate } from './areas/diet/models/diet-template.entity';
 import { DietPlan } from './areas/diet/models/diet-plan.entity';
 import { DietPlanItem } from './areas/diet/models/diet-plan-item.entity';
+import { ContentModule } from './areas/content/content.module';
+import { BlogPost } from './areas/content/models/blog-post.entity';
+import { BlogCategory } from './areas/content/models/blog-category.entity';
 
 @Module({
   imports: [
@@ -60,6 +64,7 @@ import { DietPlanItem } from './areas/diet/models/diet-plan-item.entity';
       NutritionFact,
       ScoringConfig,
       FoodScoreSnapshot,
+      FoodProductVersion,
       PreferenceProfile,
       WatchlistItem,
       FoodScanHistory,
@@ -78,6 +83,8 @@ import { DietPlanItem } from './areas/diet/models/diet-plan-item.entity';
       DietTemplate,
       DietPlan,
       DietPlanItem,
+      BlogPost,
+      BlogCategory,
     ]),
     SupabaseModule,
     IdentityModule,
@@ -88,6 +95,7 @@ import { DietPlanItem } from './areas/diet/models/diet-plan-item.entity';
     AdminModule,
     HomeModule,
     DietModule,
+    ContentModule,
   ],
   providers: [
     SeedService,

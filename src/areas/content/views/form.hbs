@@ -1,0 +1,157 @@
+<div class="max-w-3xl mx-auto px-3 sm:px-4 py-6 sm:py-8">
+  <div class="bg-white dark:bg-[#0f1d17] border border-[#E0DCCB] dark:border-emerald-900/70 rounded-2xl p-5 sm:p-8 space-y-6">
+    <div class="pb-4 border-b border-slate-100 dark:border-emerald-950">
+      <a href="/blog/admin" class="tl-btn tl-btn-sm tl-btn-subtle">&larr; Back to editorial</a>
+      <h1 class="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-2">
+        {{#if isEdit}}Edit blog or vlog post{{else}}Create blog or vlog post{{/if}}
+      </h1>
+    </div>
+
+    <form
+      action="{{#if isEdit}}/blog/admin/{{post.id}}/edit{{else}}/blog/admin/new{{/if}}"
+      method="POST"
+      class="space-y-5"
+    >
+      <input type="hidden" name="_csrf" value="{{csrfToken}}">
+
+      <div>
+        <label for="title" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Title *</label>
+        <input
+          id="title"
+          type="text"
+          name="title"
+          required
+          maxlength="200"
+          value="{{formData.title}}"
+          placeholder="e.g. Decoding E-Numbers on Packaged Snacks"
+          class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
+        />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="categoryId" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Category</label>
+          <select
+            id="categoryId"
+            name="categoryId"
+            class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
+          >
+            <option value="">Uncategorized</option>
+            {{#each categories}}
+              <option value="{{this.id}}" {{#if (eq ../formData.categoryId this.id)}}selected{{/if}}>{{this.name}}</option>
+            {{/each}}
+          </select>
+        </div>
+
+        <div>
+          <label for="postType" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Post type *</label>
+          <select
+            id="postType"
+            name="postType"
+            class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
+          >
+            <option value="article" {{#if (eq formData.postType "article")}}selected{{/if}}>Written article</option>
+            <option value="video" {{#if (eq formData.postType "video")}}selected{{/if}}>Video vlog (YouTube / Vimeo)</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label for="rawVideoUrl" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+          YouTube or Vimeo URL (for video vlogs)
+        </label>
+        <input
+          id="rawVideoUrl"
+          type="url"
+          name="rawVideoUrl"
+          value="{{formData.rawVideoUrl}}"
+          placeholder="https://www.youtube.com/watch?v=... or https://vimeo.com/..."
+          class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-mono text-slate-900 dark:text-slate-100"
+        />
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+          Validated strictly against allowed hosts (youtube.com, youtu.be, vimeo.com) and converted to privacy-friendly embed URLs.
+        </p>
+      </div>
+
+      <div>
+        <label for="summary" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Summary *</label>
+        <textarea
+          id="summary"
+          name="summary"
+          rows="2"
+          required
+          maxlength="600"
+          placeholder="Concise 1-2 sentence overview for the blog feed"
+          class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
+        >{{formData.summary}}</textarea>
+      </div>
+
+      <div>
+        <label for="body" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Article body *</label>
+        <textarea
+          id="body"
+          name="body"
+          rows="8"
+          required
+          placeholder="Use ## for section headings and - for bullet points. Raw HTML tags are escaped automatically for safety."
+          class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
+        >{{formData.body}}</textarea>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="status" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Publish status *</label>
+          <select
+            id="status"
+            name="status"
+            class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
+          >
+            <option value="draft" {{#if (eq formData.status "draft")}}selected{{/if}}>Draft</option>
+            <option value="scheduled" {{#if (eq formData.status "scheduled")}}selected{{/if}}>Scheduled</option>
+            <option value="published" {{#if (eq formData.status "published")}}selected{{/if}}>Published</option>
+            <option value="archived" {{#if (eq formData.status "archived")}}selected{{/if}}>Archived</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="scheduledAt" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            Schedule publish time (if Scheduled)
+          </label>
+          <input
+            id="scheduledAt"
+            type="datetime-local"
+            name="scheduledAt"
+            value="{{scheduledAtInput}}"
+            class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label for="relatedProductIds" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+          Related catalog food IDs (comma-separated, optional)
+        </label>
+        <input
+          id="relatedProductIds"
+          type="text"
+          name="relatedProductIds"
+          value="{{#each formData.relatedProductIds}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}"
+          placeholder="e.g. 1, 2, 4"
+          class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-mono text-slate-900 dark:text-slate-100"
+        />
+        {{#if catalogProducts.length}}
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+            Sample catalog IDs: {{#each catalogProducts}}{{#if (lt @index 6)}}#{{this.id}} {{this.name}}{{#unless @last}}, {{/unless}}{{/if}}{{/each}}
+          </p>
+        {{/if}}
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3 pt-4 border-t border-slate-100 dark:border-emerald-950">
+        <button type="submit" class="tl-btn tl-btn-dark tl-btn-lg w-full sm:w-auto">
+          {{#if isEdit}}Save changes{{else}}Save post{{/if}}
+        </button>
+        <a href="/blog/admin" class="tl-btn tl-btn-secondary tl-btn-lg w-full sm:w-auto">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>

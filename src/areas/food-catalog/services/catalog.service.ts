@@ -22,6 +22,7 @@ import {
   IngredientAnalyzerService,
 } from './ingredient-analyzer.service';
 import { FoodScoreService } from './food-score.service';
+import { ProductVersionService } from './product-version.service';
 import { NotificationService } from '../../personal-food/services/notification.service';
 import { WatchAlertEngine } from '../../personal-food/services/watch-alert.engine';
 import { AppCacheService } from '../../../common/cache/app-cache.service';
@@ -68,6 +69,8 @@ export class CatalogService {
     private readonly cache?: AppCacheService,
     @Optional()
     private readonly eventEmitter?: EventEmitter2,
+    @Optional()
+    private readonly productVersionService?: ProductVersionService,
   ) {}
 
   private get analyzer(): IngredientAnalyzerService {
@@ -469,12 +472,29 @@ export class CatalogService {
       savedProduct.nutritionFacts = savedProduct.nutritionFacts || [];
     }
 
+    let initialVersionId: number | null = null;
+    if (this.productVersionService) {
+      const v1 = await this.productVersionService.recordVersion(savedProduct, {
+        changedById: manufacturerId,
+        changeSummary: dto.changeSummary || 'Initial formulation & nutrition label',
+      });
+      initialVersionId = v1.id;
+    }
+
     if (this.foodScoreService) {
-      await this.foodScoreService.evaluateAndSyncProduct(savedProduct, {
+      const syncResult = await this.foodScoreService.evaluateAndSyncProduct(savedProduct, {
         trigger: 'product_create',
         forceSnapshot: true,
         suppliedRules: activeRules,
+        versionId: initialVersionId,
       });
+      if (this.productVersionService && initialVersionId) {
+        await this.productVersionService.updateVersionScore(
+          initialVersionId,
+          syncResult.breakdown.totalScore,
+          syncResult.savedSnapshotId ?? null,
+        );
+      }
     }
 
     if (this.eventEmitter) {
@@ -504,6 +524,19 @@ export class CatalogService {
       throw new ForbiddenException(
         'Manufacturers are only permitted to edit their own food products',
       );
+    }
+
+    // Feature F21: Ensure pre-edit formulation is preserved as baseline v1 if no versions exist yet
+    const formulationEdited = Boolean(
+      dto.ingredients ||
+        dto.nutritionFacts ||
+        dto.dietaryTags ||
+        dto.servingSize ||
+        dto.servingUnit ||
+        dto.changeSummary,
+    );
+    if (this.productVersionService && formulationEdited) {
+      await this.productVersionService.ensureBaselineVersion(product);
     }
 
     if (dto.barcode && dto.barcode.trim() !== product.barcode) {
@@ -604,10 +637,28 @@ export class CatalogService {
       saved.nutritionFacts = product.nutritionFacts;
     }
 
-    if (this.foodScoreService) {
-      await this.foodScoreService.evaluateAndSyncProduct(saved, {
-        trigger: 'product_edit',
+    let nextVersionId: number | null = null;
+    if (this.productVersionService && formulationEdited) {
+      const nextVersion = await this.productVersionService.recordVersion(saved, {
+        changedById: user.id,
+        changeSummary: dto.changeSummary || 'Updated formulation or nutrition label',
       });
+      nextVersionId = nextVersion.id;
+    }
+
+    if (this.foodScoreService) {
+      const syncResult = await this.foodScoreService.evaluateAndSyncProduct(saved, {
+        trigger: 'product_edit',
+        forceSnapshot: Boolean(nextVersionId),
+        versionId: nextVersionId,
+      });
+      if (this.productVersionService && nextVersionId) {
+        await this.productVersionService.updateVersionScore(
+          nextVersionId,
+          syncResult.breakdown.totalScore,
+          syncResult.savedSnapshotId ?? null,
+        );
+      }
     }
 
     if (this.notificationService && (dto.ingredients || dto.nutritionFacts)) {

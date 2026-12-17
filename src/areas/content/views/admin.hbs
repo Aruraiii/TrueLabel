@@ -1,0 +1,151 @@
+<div class="max-w-6xl mx-auto px-3 sm:px-4 py-6 sm:py-8 space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#E0DCCB] dark:border-emerald-950">
+    <div class="space-y-1">
+      <a href="/blog" class="tl-btn tl-btn-sm tl-btn-subtle">&larr; Public blog</a>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-1">
+        Blog &amp; vlog editorial
+      </h1>
+      <p class="text-xs text-slate-600 dark:text-slate-300">
+        Draft, schedule, publish, and archive educational articles and YouTube/Vimeo video guides.
+      </p>
+    </div>
+
+    <a href="/blog/admin/new" class="tl-btn tl-btn-dark tl-btn-sm shrink-0">
+      New post
+    </a>
+  </div>
+
+  <!-- Status Filter Tabs -->
+  <div class="flex flex-wrap gap-2">
+    <a href="/blog/admin?status=all" class="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 border {{#if (eq currentStatus 'all')}}bg-ff-forest text-white border-ff-forest{{else}}bg-white dark:bg-[#0f1d17] text-slate-700 dark:text-slate-200 border-[#E0DCCB] dark:border-emerald-900/70{{/if}}">
+      All <span class="font-mono">({{statusCounts.all}})</span>
+    </a>
+    <a href="/blog/admin?status=published" class="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 border {{#if (eq currentStatus 'published')}}bg-ff-forest text-white border-ff-forest{{else}}bg-white dark:bg-[#0f1d17] text-slate-700 dark:text-slate-200 border-[#E0DCCB] dark:border-emerald-900/70{{/if}}">
+      Published <span class="font-mono">({{statusCounts.published}})</span>
+    </a>
+    <a href="/blog/admin?status=scheduled" class="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 border {{#if (eq currentStatus 'scheduled')}}bg-ff-forest text-white border-ff-forest{{else}}bg-white dark:bg-[#0f1d17] text-slate-700 dark:text-slate-200 border-[#E0DCCB] dark:border-emerald-900/70{{/if}}">
+      Scheduled <span class="font-mono">({{statusCounts.scheduled}})</span>
+    </a>
+    <a href="/blog/admin?status=draft" class="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 border {{#if (eq currentStatus 'draft')}}bg-ff-forest text-white border-ff-forest{{else}}bg-white dark:bg-[#0f1d17] text-slate-700 dark:text-slate-200 border-[#E0DCCB] dark:border-emerald-900/70{{/if}}">
+      Drafts <span class="font-mono">({{statusCounts.draft}})</span>
+    </a>
+    <a href="/blog/admin?status=archived" class="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 border {{#if (eq currentStatus 'archived')}}bg-ff-forest text-white border-ff-forest{{else}}bg-white dark:bg-[#0f1d17] text-slate-700 dark:text-slate-200 border-[#E0DCCB] dark:border-emerald-900/70{{/if}}">
+      Archived <span class="font-mono">({{statusCounts.archived}})</span>
+    </a>
+  </div>
+
+  <!-- Posts Table (Desktop) & Stacked Cards (Mobile) -->
+  {{#if posts.length}}
+    <div class="hidden md:block overflow-x-auto bg-white dark:bg-[#0f1d17] border border-[#E0DCCB] dark:border-emerald-900/70 rounded-2xl">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead class="bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+          <tr>
+            <th class="px-4 py-3 font-semibold">Title &amp; Category</th>
+            <th class="px-4 py-3 font-semibold">Type</th>
+            <th class="px-4 py-3 font-semibold">Status</th>
+            <th class="px-4 py-3 font-semibold">Date</th>
+            <th class="px-4 py-3 font-semibold text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {{#each posts}}
+            <tr>
+              <td class="px-4 py-3">
+                <div class="font-bold text-slate-900 dark:text-white">{{this.title}}</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                  {{#if this.categoryName}}{{this.categoryName}}{{else}}Uncategorized{{/if}}
+                  &bull; {{this.relatedProductCount}} linked foods
+                </div>
+              </td>
+              <td class="px-4 py-3 font-mono">{{this.postType}}</td>
+              <td class="px-4 py-3">
+                <span class="px-2 py-0.5 rounded-full font-mono text-[11px] {{#if (eq this.status 'published')}}bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300{{else if (eq this.status 'scheduled')}}bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300{{else if (eq this.status 'archived')}}bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300{{else}}bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300{{/if}}">
+                  {{this.status}}
+                </span>
+              </td>
+              <td class="px-4 py-3 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                {{#if this.publishedAt}}{{formatDate this.publishedAt}}{{else if this.scheduledAt}}Sched: {{formatDate this.scheduledAt}}{{else}}{{formatDate this.createdAt}}{{/if}}
+              </td>
+              <td class="px-4 py-3 text-right">
+                <div class="inline-flex items-center gap-1.5">
+                  {{#if (eq this.status 'published')}}
+                    <a href="/blog/post/{{this.slug}}" class="tl-btn tl-btn-sm tl-btn-subtle">View</a>
+                  {{/if}}
+                  <a href="/blog/admin/{{this.id}}/edit" class="tl-btn tl-btn-sm tl-btn-secondary">Edit</a>
+                  {{#unless (eq this.status 'published')}}
+                    <form action="/blog/admin/{{this.id}}/status" method="POST" class="inline">
+                      <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+                      <input type="hidden" name="status" value="published">
+                      <button type="submit" class="tl-btn tl-btn-sm tl-btn-dark">Publish</button>
+                    </form>
+                  {{/unless}}
+                  {{#unless (eq this.status 'archived')}}
+                    <form action="/blog/admin/{{this.id}}/status" method="POST" class="inline">
+                      <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+                      <input type="hidden" name="status" value="archived">
+                      <button type="submit" class="tl-btn tl-btn-sm tl-btn-danger-soft">Archive</button>
+                    </form>
+                  {{/unless}}
+                </div>
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="md:hidden space-y-3">
+      {{#each posts}}
+        <article class="bg-white dark:bg-[#0f1d17] border border-[#E0DCCB] dark:border-emerald-900/70 rounded-xl p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900 dark:text-white">{{this.title}}</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                {{this.postType}} &bull; {{#if this.categoryName}}{{this.categoryName}}{{else}}Uncategorized{{/if}}
+              </p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full font-mono text-[11px] bg-slate-100 dark:bg-slate-800">{{this.status}}</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <a href="/blog/admin/{{this.id}}/edit" class="tl-btn tl-btn-sm tl-btn-secondary">Edit</a>
+            {{#unless (eq this.status 'published')}}
+              <form action="/blog/admin/{{this.id}}/status" method="POST">
+                <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+                <input type="hidden" name="status" value="published">
+                <button type="submit" class="tl-btn tl-btn-sm tl-btn-dark">Publish</button>
+              </form>
+            {{/unless}}
+          </div>
+        </article>
+      {{/each}}
+    </div>
+
+    {{> _pagination}}
+  {{else}}
+    <div class="bg-white dark:bg-[#0f1d17] border border-[#E0DCCB] dark:border-emerald-900/70 rounded-2xl p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+      No posts in this status view yet.
+    </div>
+  {{/if}}
+
+  <!-- Create Category Panel -->
+  <section class="bg-white dark:bg-[#0f1d17] border border-[#E0DCCB] dark:border-emerald-900/70 rounded-2xl p-5 space-y-3">
+    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Add blog category</h2>
+    <form action="/blog/admin/categories" method="POST" class="flex flex-col sm:flex-row gap-2.5">
+      <input type="hidden" name="_csrf" value="{{csrfToken}}">
+      <input
+        type="text"
+        name="name"
+        required
+        placeholder="Category name (e.g. Additive Literacy)"
+        class="flex-1 min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
+      />
+      <input
+        type="text"
+        name="description"
+        placeholder="Short description (optional)"
+        class="flex-1 min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
+      />
+      <button type="submit" class="tl-btn tl-btn-dark tl-btn-sm min-h-[44px]">Add category</button>
+    </form>
+  </section>
+</div>

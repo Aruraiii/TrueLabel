@@ -14,6 +14,8 @@ import { FoodReview } from '../areas/community/models/food-review.entity';
 import { FoodReport } from '../areas/community/models/food-report.entity';
 import { FoodRule } from '../areas/admin/models/food-rule.entity';
 import { DietTemplate } from '../areas/diet/models/diet-template.entity';
+import { BlogCategory } from '../areas/content/models/blog-category.entity';
+import { BlogPost } from '../areas/content/models/blog-post.entity';
 import { CatalogService } from '../areas/food-catalog/services/catalog.service';
 import { IngredientAnalyzerService } from '../areas/food-catalog/services/ingredient-analyzer.service';
 import { FoodScoreService } from '../areas/food-catalog/services/food-score.service';
@@ -59,6 +61,12 @@ export class SeedService {
     @InjectRepository(FoodRule)
     private readonly foodRuleRepo?: Repository<FoodRule>,
     @Optional()
+    @InjectRepository(BlogCategory)
+    private readonly blogCategoryRepo?: Repository<BlogCategory>,
+    @Optional()
+    @InjectRepository(BlogPost)
+    private readonly blogPostRepo?: Repository<BlogPost>,
+    @Optional()
     @InjectRepository(DietTemplate)
     private readonly dietTemplateRepo?: Repository<DietTemplate>,
     @Optional()
@@ -88,6 +96,7 @@ export class SeedService {
     await this.seedFoodBatches();
     await this.seedCommunityReviewsAndReports();
     await this.seedDietTemplates();
+    await this.seedBlogContent();
     if (this.foodScoreService) {
       await this.foodScoreService.getActiveConfig();
       const scoreSummary = await this.foodScoreService.recalculateAllScores('seed');
@@ -784,5 +793,124 @@ export class SeedService {
       }
     }
     this.logger.log(`Synchronized ${SEED_DIET_TEMPLATES.length} N4 diet plan templates.`);
+  }
+
+  /**
+   * Seed Feature N6 health & food blog categories and posts idempotently by slug.
+   */
+  private async seedBlogContent(): Promise<void> {
+    if (!this.blogCategoryRepo || !this.blogPostRepo) {
+      return;
+    }
+
+    const categoriesSeed = [
+      {
+        name: 'Label Literacy',
+        slug: 'label-literacy',
+        description: 'How to read nutrition panels, serving bases, and ingredient lists.',
+      },
+      {
+        name: 'Additive Watch',
+        slug: 'additive-watch',
+        description: 'Understanding E-numbers, preservatives, and regulatory thresholds.',
+      },
+      {
+        name: 'Food Safety & Recalls',
+        slug: 'food-safety-recalls',
+        description: 'Batch verification, expiry checks, and allergen safety guidance.',
+      },
+      {
+        name: 'Healthy Swaps',
+        slug: 'healthy-swaps',
+        description: 'Practical ways to lower sodium, added sugars, and saturated fats.',
+      },
+    ];
+
+    const categoryBySlug = new Map<string, BlogCategory>();
+    for (const catDef of categoriesSeed) {
+      let cat = await this.blogCategoryRepo.findOne({ where: { slug: catDef.slug } });
+      if (!cat) {
+        cat = await this.blogCategoryRepo.save(this.blogCategoryRepo.create(catDef));
+      }
+      categoryBySlug.set(cat.slug, cat);
+    }
+
+    const adminUser = await this.userRepo.findOne({
+      where: { role: 'admin' },
+      select: ['id', 'name'],
+    });
+    const authorId = adminUser?.id ?? 1;
+    const authorName = adminUser?.name ?? 'Lead System Admin';
+
+    const sampleProducts = await this.productRepo.find({
+      where: { status: 'active' },
+      select: ['id'],
+      take: 3,
+      order: { id: 'ASC' },
+    });
+    const relatedIds = sampleProducts.map((p) => String(p.id));
+
+    const postsSeed = [
+      {
+        title: 'How to Compare Packaged Foods Per 100g Without Marketing Tricks',
+        slug: 'compare-packaged-foods-per-100g',
+        summary:
+          'Serving sizes vary wildly across brands. Learn why TrueLabel normalizes nutrition panels to 100g/100ml so you can compare sugar, sodium, and protein fairly.',
+        body: `## Why Serving Sizes Mislead Shoppers\n\nA cereal box might list 30g per serving while a competing granola lists 55g. Comparing raw per-serving numbers makes the smaller serving look artificially lower in sugar.\n\n## Three Steps in the Grocery Aisle\n\n- Always check the per 100g or per 100ml column first.\n- Look at added sugars alongside total carbohydrates.\n- Use the TrueLabel Comparison Engine to compare up to three products in the same category.`,
+        postType: 'article' as const,
+        rawVideoUrl: null,
+        embedUrl: null,
+        status: 'published' as const,
+        scheduledAt: null,
+        publishedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000),
+        categoryId: categoryBySlug.get('label-literacy')?.id ?? null,
+        relatedProductIds: relatedIds,
+      },
+      {
+        title: 'Video Guide: Scanning Barcodes & Checking Allergen Warnings on TrueLabel',
+        slug: 'video-guide-scanning-barcodes-allergen-warnings',
+        summary:
+          'A walkthrough of TrueLabel barcode scanning, explainable 0–100 food quality scores, and instant Big-9 allergen alerts.',
+        body: `## Watch the Walkthrough\n\nThis short video demonstrates how consumers can scan packaged food barcodes in-store, inspect the 5-pillar quality score breakdown, and review personalized allergen flags.\n\n- Always verify physical package labels if you have severe allergies.\n- Save frequently bought items to your Watchlist for formulation change alerts.`,
+        postType: 'video' as const,
+        rawVideoUrl: 'https://www.youtube.com/watch?v=E8ALHdqVbfQ',
+        embedUrl: 'https://www.youtube-nocookie.com/embed/E8ALHdqVbfQ',
+        status: 'published' as const,
+        scheduledAt: null,
+        publishedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+        categoryId: categoryBySlug.get('food-safety-recalls')?.id ?? null,
+        relatedProductIds: relatedIds,
+      },
+      {
+        title: 'Decoding E-Numbers: Which Preservatives & Emulsifiers Matter Most',
+        slug: 'decoding-e-numbers-preservatives-emulsifiers',
+        summary:
+          'Not every E-number is harmful—Vitamin C is E300. Here is how TrueLabel separates safe nutrients from flagged synthetic additives.',
+        body: `## Separating Fact from Fear\n\nRegulatory codes like E300 (ascorbic acid) and E322 (lecithin) are standard across EU and international labels.\n\n## What TrueLabel Flags\n\n- Unclassified or vague terms such as "artificial flavors" are never assumed safe.\n- Synthetic dyes and high-concern preservatives trigger clear explanations citing FDA and EU status.`,
+        postType: 'article' as const,
+        rawVideoUrl: null,
+        embedUrl: null,
+        status: 'published' as const,
+        scheduledAt: null,
+        publishedAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
+        categoryId: categoryBySlug.get('additive-watch')?.id ?? null,
+        relatedProductIds: relatedIds.slice(0, 2),
+      },
+    ];
+
+    for (const def of postsSeed) {
+      const existing = await this.blogPostRepo.findOne({ where: { slug: def.slug } });
+      if (!existing) {
+        await this.blogPostRepo.save(
+          this.blogPostRepo.create({
+            ...def,
+            authorId,
+            authorName,
+          }),
+        );
+      }
+    }
+
+    this.logger.log(`Synchronized ${postsSeed.length} N6 health & food blog/vlog posts.`);
   }
 }

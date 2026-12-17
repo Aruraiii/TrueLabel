@@ -5,6 +5,7 @@ import { Ingredient } from './models/ingredient.entity';
 import { NutritionFact } from './models/nutrition-fact.entity';
 import { ScoringConfig } from './models/scoring-config.entity';
 import { FoodScoreSnapshot } from './models/food-score-snapshot.entity';
+import { FoodProductVersion } from './models/food-product-version.entity';
 import { FoodRule } from '../admin/models/food-rule.entity';
 import { FoodSafetyDocument } from '../food-safety/models/food-safety-document.entity';
 import { ManufacturerLicence } from '../food-safety/models/manufacturer-licence.entity';
@@ -13,6 +14,7 @@ import { FoodReport } from '../community/models/food-report.entity';
 import { CatalogService } from './services/catalog.service';
 import { IngredientAnalyzerService } from './services/ingredient-analyzer.service';
 import { FoodScoreService } from './services/food-score.service';
+import { ProductVersionService } from './services/product-version.service';
 import { FoodComparisonEngine } from './services/food-comparison.engine';
 import { FoodComparisonService } from './services/food-comparison.service';
 import { FoodComparisonController } from './controllers/food-comparison.controller';
@@ -29,6 +31,7 @@ import { CommunityModule } from '../community/community.module';
       NutritionFact,
       ScoringConfig,
       FoodScoreSnapshot,
+      FoodProductVersion,
       FoodRule,
       FoodSafetyDocument,
       ManufacturerLicence,
@@ -44,6 +47,7 @@ import { CommunityModule } from '../community/community.module';
     CatalogService,
     IngredientAnalyzerService,
     FoodScoreService,
+    ProductVersionService,
     FoodComparisonEngine,
     FoodComparisonService,
   ],
@@ -51,6 +55,7 @@ import { CommunityModule } from '../community/community.module';
     CatalogService,
     IngredientAnalyzerService,
     FoodScoreService,
+    ProductVersionService,
     FoodComparisonEngine,
     FoodComparisonService,
   ],

@@ -1,0 +1,97 @@
+<div class="max-w-5xl mx-auto px-3 sm:px-4 py-6 sm:py-8 space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <a href="/blog" class="tl-btn tl-btn-sm tl-btn-subtle">&larr; Back to blog</a>
+    {{#if (eq user.role "admin")}}
+      <a href="/blog/admin/{{post.id}}/edit" class="tl-btn tl-btn-sm tl-btn-secondary">Edit post</a>
+    {{/if}}
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Main Article / Vlog Column -->
+    <article class="lg:col-span-8 bg-white dark:bg-[#0f1d17] border border-[#E0DCCB] dark:border-emerald-900/70 rounded-2xl p-5 sm:p-8 space-y-5">
+      <header class="space-y-3 pb-4 border-b border-slate-100 dark:border-emerald-950">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          {{#if category}}
+            <a href="/blog?category={{category.slug}}" class="font-semibold text-ff-forest dark:text-ff-lime hover:underline">
+              {{category.name}}
+            </a>
+          {{/if}}
+          <span class="font-mono text-[11px] px-2 py-0.5 rounded-full {{#if (eq post.postType 'video')}}bg-rose-50 text-rose-800 dark:bg-rose-950 dark:text-rose-200{{else}}bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200{{/if}}">
+            {{#if (eq post.postType "video")}}Video vlog{{else}}Article{{/if}}
+          </span>
+        </div>
+
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
+          {{post.title}}
+        </h1>
+
+        <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          {{post.summary}}
+        </p>
+
+        <div class="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-4 gap-y-1">
+          <span>By <strong class="text-slate-700 dark:text-slate-200">{{post.authorName}}</strong></span>
+          {{#if post.publishedAt}}
+            <span>Published {{formatDate post.publishedAt}}</span>
+          {{/if}}
+          <span>{{post.viewCount}} views</span>
+        </div>
+      </header>
+
+      {{#if (and (eq post.postType "video") post.embedUrl)}}
+        <div class="aspect-video w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-black">
+          <iframe
+            src="{{post.embedUrl}}"
+            title="{{post.title}}"
+            class="w-full h-full"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen
+          ></iframe>
+        </div>
+      {{/if}}
+
+      <div class="prose-sm max-w-[75ch] text-sm leading-relaxed">
+        {{{renderedBodyHtml}}}
+      </div>
+
+      <div class="pt-4 border-t border-slate-100 dark:border-emerald-950 text-[11px] text-slate-500 dark:text-slate-400">
+        Educational notice: This content is for informational purposes only and is not medical advice. Consult a qualified healthcare professional for personal medical or allergy guidance.
+      </div>
+    </article>
+
+    <!-- Related Catalog Foods Sidebar -->
+    <aside class="lg:col-span-4 space-y-4">
+      <div class="bg-white dark:bg-[#0f1d17] border border-[#E0DCCB] dark:border-emerald-900/70 rounded-2xl p-5 space-y-3">
+        <h2 class="text-sm font-bold text-slate-900 dark:text-white">Related catalog foods</h2>
+        {{#if relatedFoods.length}}
+          <div class="space-y-2.5">
+            {{#each relatedFoods}}
+              <a
+                href="/catalog/product/{{this.id}}"
+                class="block p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-ff-forest dark:hover:border-emerald-600 transition-colors"
+              >
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-slate-900 dark:text-white truncate">{{this.name}}</div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{this.brand}} &bull; {{this.category}}</div>
+                  </div>
+                  <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 shrink-0">
+                    {{this.qualityScore}}/100
+                  </span>
+                </div>
+              </a>
+            {{/each}}
+          </div>
+        {{else}}
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            No specific catalog products linked to this post.
+          </p>
+        {{/if}}
+        <a href="/catalog" class="tl-btn tl-btn-sm tl-btn-secondary w-full mt-2">
+          Explore full food catalog
+        </a>
+      </div>
+    </aside>
+  </div>
+</div>

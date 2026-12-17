@@ -56,6 +56,9 @@
         <a href="/community/feed" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors {{#if (eq activeNav 'community')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{/if}}">
           Community
         </a>
+        <a href="/blog" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors {{#if (eq activeNav 'blog')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{/if}}">
+          Blog
+        </a>
 
         {{#if (eq user.role "consumer")}}
           <a href="/personal/profile" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 transition-colors flex items-center gap-1.5 {{#if (eq activeNav 'profile')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{else}}text-slate-700 dark:text-slate-200{{/if}}">
@@ -233,6 +236,10 @@
                   <span class="w-2 h-2 rounded-full bg-rose-600"></span>
                   Community Content Flags
                 </a>
+                <a href="/blog/admin" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-semibold text-teal-900">
+                  <span class="w-2 h-2 rounded-full bg-teal-600"></span>
+                  Blog &amp; Vlog Editorial
+                </a>
               {{/if}}
 
               {{#if (or (eq user.role "inspector") (eq user.role "admin"))}}
@@ -392,6 +399,10 @@
         <span>Community</span>
         <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
       </a>
+      <a href="/blog" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-emerald-50 flex items-center justify-between {{#if (eq activeNav 'blog')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">
+        <span>Health &amp; Food Blog</span>
+        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+      </a>
       <a href="/catalog" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 flex items-center justify-between {{#if (eq activeNav 'catalog')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">
         <span>Food Catalog</span>
         <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
@@ -543,6 +554,13 @@
           <span class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
             Quality Score Formula
+          </span>
+          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </a>
+        <a href="/blog/admin" class="min-h-[44px] px-3 py-2.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 flex items-center justify-between {{#if (eq activeNav 'blog')}}text-emerald-700 bg-emerald-50/80 font-extrabold{{/if}}">
+          <span class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-teal-500"></span>
+            Blog &amp; Vlog Editorial
           </span>
           <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
         </a>

@@ -122,5 +122,9 @@ export class CreateFoodProductDto {
   @ValidateNested({ each: true })
   @Type(() => CreateNutritionFactDto)
   nutritionFacts?: CreateNutritionFactDto[];
+
+  @IsOptional()
+  @IsString()
+  changeSummary?: string;
 }
 
