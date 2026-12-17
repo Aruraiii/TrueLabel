@@ -99,11 +99,45 @@ export class WatchlistController {
     return accept.includes('application/json') || xRequested.toLowerCase() === 'xmlhttprequest';
   }
 
-  private formatTimestamp(dateVal: Date | string | null | undefined): string {
-    if (!dateVal) return 'Unknown';
-    const d = new Date(dateVal);
-    if (Number.isNaN(d.getTime())) return 'Unknown';
-    return d.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+  private parseTimestamp(
+    dateVal: Date | number | string | null | undefined,
+  ): Date | null {
+    if (dateVal === null || dateVal === undefined || dateVal === '') return null;
+    let d: Date;
+    if (typeof dateVal === 'number') {
+      d = new Date(dateVal);
+    } else if (typeof dateVal === 'string') {
+      const trimmed = dateVal.trim();
+      if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(trimmed)) {
+        d = new Date(`${trimmed.replace(' ', 'T')}Z`);
+      } else {
+        d = new Date(trimmed);
+      }
+    } else {
+      d = new Date(dateVal);
+    }
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+
+  private toIsoTimestamp(
+    dateVal: Date | number | string | null | undefined,
+  ): string | null {
+    const d = this.parseTimestamp(dateVal);
+    return d ? d.toISOString() : null;
+  }
+
+  private formatTimestamp(
+    dateVal: Date | number | string | null | undefined,
+  ): string {
+    const d = this.parseTimestamp(dateVal);
+    if (!d) return 'Unknown';
+    return new Intl.DateTimeFormat('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(d);
   }
 
   /**
@@ -250,12 +284,17 @@ export class WatchlistController {
 
     const items = history.items.map((entry) => {
       const meta = RESULT_STATUS_META[entry.resultStatus] || RESULT_STATUS_META.safe;
+      const timestampSource =
+        entry.checkedAtEpoch !== undefined && entry.checkedAtEpoch !== null
+          ? Number(entry.checkedAtEpoch)
+          : entry.checkedAt;
       return {
         ...entry,
         checkTypeLabel: CHECK_TYPE_LABELS[entry.checkType] || 'Food check',
         statusLabel: meta.label,
         statusBadgeClass: meta.badgeClass,
-        checkedAtFormatted: this.formatTimestamp(entry.checkedAt),
+        checkedAtIso: this.toIsoTimestamp(timestampSource),
+        checkedAtFormatted: this.formatTimestamp(timestampSource),
       };
     });
 
@@ -314,6 +353,7 @@ export class WatchlistController {
     const items = inbox.items.map((n) => ({
       ...n,
       typeLabel: NOTIFICATION_TYPE_LABELS[n.type] || n.type,
+      createdAtIso: this.toIsoTimestamp(n.createdAt),
       createdAtFormatted: this.formatTimestamp(n.createdAt),
     }));
 
@@ -342,6 +382,9 @@ export class WatchlistController {
       currentFilter: { type: query.type || 'all' },
       weeklyDigestEnabled: Boolean(profile.weeklyDigestEnabled),
       pushConfigured: Boolean(this.oneSignalPush?.isConfigured()),
+      lastDigestIso: profile.lastDigestSentAt
+        ? this.toIsoTimestamp(profile.lastDigestSentAt)
+        : null,
       lastDigestFormatted: profile.lastDigestSentAt
         ? this.formatTimestamp(profile.lastDigestSentAt)
         : null,

@@ -1,6 +1,7 @@
 // Feature F20: WatchlistController Unit Tests
 import { Test, TestingModule } from '@nestjs/testing';
 import { WatchlistController } from './watchlist.controller';
+import { parsePostgresTimestampAsUtc } from '../../../config/database.config';
 import { WatchlistService } from '../services/watchlist.service';
 import { ScanHistoryService } from '../services/scan-history.service';
 import { NotificationService } from '../services/notification.service';
@@ -212,5 +213,71 @@ describe('WatchlistController (Unit Tests)', () => {
     expect(htmlRes.redirect).toHaveBeenCalledWith(
       '/personal/watchlist?saved=push_test_sent',
     );
+  });
+
+  it('getNotifications should format alert timestamps without UTC shift and expose ISO timestamps', async () => {
+    const exactUtc = new Date('2026-12-17T15:47:00.000Z');
+    notificationService.getUserNotifications.mockResolvedValue({
+      items: [
+        {
+          id: 9,
+          type: 'score_change',
+          severity: 'warning',
+          title: 'Score updated',
+          message: 'Score changed.',
+          createdAt: '2026-12-17 15:47:00',
+          isRead: false,
+        },
+      ],
+      total: 1,
+      unreadCount: 1,
+      page: 1,
+      limit: 12,
+      totalPages: 1,
+    });
+    preferenceService.findOrCreate.mockResolvedValue({
+      id: 1,
+      userId: 5,
+      weeklyDigestEnabled: true,
+      lastDigestSentAt: exactUtc,
+    });
+
+    const req: any = { session: { user: { id: 5, role: 'consumer' } } };
+    const vm = await controller.getNotifications({}, req);
+
+    expect(vm.items[0].createdAtIso).toBe('2026-12-17T15:47:00.000Z');
+    expect(vm.items[0].createdAtFormatted).not.toContain('UTC');
+    expect(vm.lastDigestIso).toBe('2026-12-17T15:47:00.000Z');
+    expect(parsePostgresTimestampAsUtc('2026-12-17 15:47:00.123456').toISOString()).toBe(
+      '2026-12-17T15:47:00.123Z',
+    );
+  });
+
+  it('getScanHistory should prefer checkedAtEpoch over shifted checkedAt timestamps', async () => {
+    const trueEpoch = Date.UTC(2026, 11, 17, 14, 2, 0);
+    scanHistoryService.getUserHistory.mockResolvedValue({
+      items: [
+        {
+          id: 11,
+          productId: 1,
+          barcode: '7394376311482',
+          productName: 'Barista Edition Oat Drink',
+          checkType: 'barcode_lookup',
+          resultStatus: 'caution',
+          checkedAtEpoch: trueEpoch,
+          checkedAt: new Date(trueEpoch + 6 * 60 * 60 * 1000),
+        },
+      ],
+      total: 1,
+      page: 1,
+      limit: 12,
+      totalPages: 1,
+    });
+
+    const req: any = { session: { user: { id: 5, role: 'consumer' } } };
+    const vm = await controller.getScanHistory({}, req);
+
+    expect(vm.items[0].checkedAtIso).toBe('2026-12-17T14:02:00.000Z');
+    expect(vm.items[0].checkedAtFormatted).not.toContain('UTC');
   });
 });

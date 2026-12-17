@@ -1,5 +1,6 @@
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
 import * as dotenv from 'dotenv';
+import * as pg from 'pg';
 import { User } from '../areas/identity/models/user.entity';
 import { FoodProduct } from '../areas/food-catalog/models/food-product.entity';
 import { Ingredient } from '../areas/food-catalog/models/ingredient.entity';
@@ -27,6 +28,23 @@ import { BlogCategory } from '../areas/content/models/blog-category.entity';
 import { CommunityPost, PostComment, PostReaction, CommunityContentFlag } from '../areas/community/models/community-post.entity';
 
 dotenv.config();
+
+let pgUtcConfigured = false;
+
+export function parsePostgresTimestampAsUtc(value: string): Date {
+  const normalized = value.trim().replace(' ', 'T');
+  if (/(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(normalized)) {
+    return new Date(normalized);
+  }
+  return new Date(`${normalized}Z`);
+}
+
+function configurePostgresUtcTimestamps(): void {
+  if (pgUtcConfigured) return;
+  pgUtcConfigured = true;
+  pg.defaults.parseInputDatesAsUTC = true;
+  pg.types.setTypeParser(1114, parsePostgresTimestampAsUtc);
+}
 
 const ALL_ENTITIES = [
   User,
@@ -69,6 +87,10 @@ export const getDatabaseConfig = (): TypeOrmModuleOptions => {
 
   const databaseUrl = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL;
   const isPostgres = process.env.DB_TYPE === 'postgres' || Boolean(databaseUrl);
+
+  if (isPostgres) {
+    configurePostgresUtcTimestamps();
+  }
 
   const useSync =
     process.env.DB_SYNC === 'true' ||

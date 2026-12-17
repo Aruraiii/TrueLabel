@@ -90,9 +90,9 @@
               <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                 {{this.checkTypeLabel}}
               </span>
-              <span class="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              <time {{#if this.checkedAtIso}}datetime="{{this.checkedAtIso}}" data-local-datetime{{/if}} class="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                 {{this.checkedAtFormatted}}
-              </span>
+              </time>
             </div>
 
             <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">

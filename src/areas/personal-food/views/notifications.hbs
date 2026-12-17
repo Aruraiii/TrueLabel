@@ -61,7 +61,7 @@
         </div>
         <p class="text-xs text-slate-500 dark:text-slate-400">
           Summarizes the past 7 days of alerts on your watched foods. Empty weeks produce nothing.
-          {{#if lastDigestFormatted}} Last digest: <span class="font-mono">{{lastDigestFormatted}}</span>.{{/if}}
+          {{#if lastDigestFormatted}} Last digest: <time {{#if lastDigestIso}}datetime="{{lastDigestIso}}" data-local-datetime{{/if}} class="font-mono">{{lastDigestFormatted}}</time>.{{/if}}
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -142,9 +142,9 @@
               <span class="px-2 py-0.5 rounded text-[11px] font-semibold border {{#if (eq this.severity 'critical')}}bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800{{else if (eq this.severity 'warning')}}bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800{{else}}bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700{{/if}}">
                 {{this.typeLabel}}
               </span>
-              <span class="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              <time {{#if this.createdAtIso}}datetime="{{this.createdAtIso}}" data-local-datetime{{/if}} class="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                 {{this.createdAtFormatted}}
-              </span>
+              </time>
             </div>
 
             <h2 class="text-sm font-bold text-slate-900 dark:text-white">{{this.title}}</h2>
