@@ -5,6 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { Optional } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { DOMAIN_EVENTS } from '../../../common/events/domain-events';
+import { ModerationAction } from '../models/moderation-action.entity';
+import { decide } from './moderation';
 import { In, Repository } from 'typeorm';
 import {
   CommunityContentFlag,
@@ -127,6 +132,7 @@ export class CommunityService {
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(FoodProduct) private readonly products: Repository<FoodProduct>,
     private readonly evidence: ReportEvidenceService,
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   private async member(session: SessionUser, consumerOnly = false) {
@@ -590,7 +596,7 @@ export class CommunityService {
       createdAt: formatShortDate(c.createdAt),
       createdAtMs: new Date(c.createdAt).getTime() || 0,
       canDelete:
-        !!session && (session.id === c.userId || session.role === 'admin'),
+        !!session && (session.id === c.userId),
     }));
 
     const commentTree = buildCommentTree(mappedComments, commentSort);
@@ -616,7 +622,7 @@ export class CommunityService {
       canResolve:
         session?.id === post.userId && post.kind === 'question' && !post.resolved,
       canDeletePost:
-        !!session && (session.id === post.userId || session.role === 'admin'),
+        !!session && (session.id === post.userId),
     };
   }
 
@@ -707,17 +713,17 @@ export class CommunityService {
     await this.posts.update({ id, userId: user.id }, { resolved: true });
   }
 
-  // Feature N5: Author or admin soft-hides a post
+  // Feature N5: Author soft-hides a post
   async deletePost(id: number, session: SessionUser) {
     const user = await this.member(session);
     const post = await this.visible(id);
-    if (post.userId !== user.id && user.role !== 'admin') {
+    if (post.userId !== user.id) {
       throw new ForbiddenException('Not allowed to remove this post');
     }
     await this.posts.update({ id }, { visibility: 'hidden' });
   }
 
-  // Feature N5: Author or admin soft-hides a comment
+  // Feature N5: Author soft-hides a comment
   async deleteComment(postId: number, commentId: number, session: SessionUser) {
     const user = await this.member(session);
     const comment = await this.comments.findOne({
@@ -725,7 +731,7 @@ export class CommunityService {
       select: ['id', 'postId', 'userId'],
     });
     if (!comment) throw new NotFoundException('Reply not found');
-    if (comment.userId !== user.id && user.role !== 'admin') {
+    if (comment.userId !== user.id) {
       throw new ForbiddenException('Not allowed to remove this reply');
     }
     await this.comments.update({ id: commentId, postId }, { visibility: 'hidden' });
@@ -869,8 +875,12 @@ export class CommunityService {
     const whereClause =
       selectedStatus === 'all' ? {} : { status: selectedStatus as 'pending' | 'resolved' | 'dismissed' };
 
+    const recentActions = await this.flags.manager.find(ModerationAction, {
+      order: { id: 'DESC' }, take: 20,
+    });
     const [flagRows, total] = await this.flags.findAndCount({
       where: whereClause,
+      relations: ['review'],
       order: { createdAt: 'DESC', id: 'DESC' },
       skip,
       take: limit,
@@ -898,6 +908,7 @@ export class CommunityService {
 
     if (flagRows.length === 0) {
       return {
+        recentActions,
         flags: [],
         selectedStatus,
         counts,
@@ -959,7 +970,7 @@ export class CommunityService {
       const comment = flag.commentKey > 0 ? commentMap.get(flag.commentKey) : undefined;
       const reporter = reporterMap.get(flag.userId);
       const isCommentFlag = flag.commentKey > 0;
-      const targetVisibility = isCommentFlag
+      const targetVisibility = flag.review ? flag.review.visibility : isCommentFlag
         ? comment?.visibility || 'hidden'
         : post?.visibility || 'hidden';
 
@@ -968,18 +979,19 @@ export class CommunityService {
         postId: flag.postId,
         commentKey: flag.commentKey,
         isCommentFlag,
+        isPending: flag.status === 'pending',
+        reviewId: flag.reviewId,
+        productId: flag.review?.productId,
         reason: flag.reason,
         status: flag.status,
         createdAt: formatShortDate(flag.createdAt),
         reporterName: reporter?.name || 'Community member',
-        postTitle: post?.title || `Post #${flag.postId}`,
+        postTitle: flag.review?.title || (flag.review ? "Product review" : post?.title) || `Post #${flag.postId}`,
         targetAuthorName: isCommentFlag
           ? comment?.author?.name || 'Member'
           : post?.author?.name || 'Member',
-        targetSnippet: buildExcerpt(
-          isCommentFlag ? comment?.body || '(Reply unavailable)' : post?.body || '',
-          180,
-        ),
+        targetSnippet: flag.review?.comment ||
+          (isCommentFlag ? comment?.body || '(Reply unavailable)' : post?.body || ''),
         targetVisibility,
         isHidden: targetVisibility === 'hidden',
       };
@@ -990,6 +1002,7 @@ export class CommunityService {
     const hasPrevPage = page > 1;
 
     return {
+      recentActions,
       flags: enrichedFlags,
       selectedStatus,
       counts,
@@ -1016,37 +1029,12 @@ export class CommunityService {
       throw new NotFoundException('Content flag not found');
     }
 
-    if (dto.action === 'hide') {
-      if (flag.commentKey > 0) {
-        await this.comments.update(
-          { id: flag.commentKey, postId: flag.postId },
-          { visibility: 'hidden' },
-        );
-      } else {
-        await this.posts.update({ id: flag.postId }, { visibility: 'hidden' });
-      }
-      await this.flags.update(
-        { postId: flag.postId, commentKey: flag.commentKey },
-        { status: 'resolved' },
-      );
-    } else if (dto.action === 'restore') {
-      if (flag.commentKey > 0) {
-        await this.comments.update(
-          { id: flag.commentKey, postId: flag.postId },
-          { visibility: 'visible' },
-        );
-      } else {
-        await this.posts.update({ id: flag.postId }, { visibility: 'visible' });
-      }
-      await this.flags.update(
-        { postId: flag.postId, commentKey: flag.commentKey },
-        { status: 'resolved' },
-      );
-    } else if (dto.action === 'dismiss') {
-      await this.flags.update({ id: flag.id }, { status: 'dismissed' });
-    } else {
-      throw new BadRequestException('Invalid moderation action');
-    }
+    if (!['hide', 'restore', 'dismiss'].includes(dto.action)) throw new BadRequestException('Invalid action');
+    const target = flag.reviewId ? 'review' : flag.commentKey ? 'comment' : 'post';
+    const productId = await this.flags.manager.transaction(manager =>
+      decide(manager, user.id, target, flag.reviewId || flag.commentKey || flag.postId,
+        dto.action, dto.note, flag));
+    if (productId) this.events?.emit(DOMAIN_EVENTS.REVIEW_CHANGED, { productId });
 
     return {
       postId: flag.postId,

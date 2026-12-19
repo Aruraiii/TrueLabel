@@ -97,12 +97,33 @@ describe('ReportService (F13)', () => {
       .toBe('https://private.example/signed');
   });
 
-  it('allows inspectors to change report status', async () => {
-    reports.findOne.mockResolvedValue({ id: 7, status: 'pending' });
-    await service.updateStatus(7, 'investigating', 'inspector');
-    expect(reports.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'investigating' }));
-    await expect(service.updateStatus(7, 'resolved', 'consumer'))
-      .rejects.toThrow(ForbiddenException);
+  it('F14 assigns, confirms and resolves with a timestamped history', async () => {
+    const repo = { findOne: jest.fn(), update: jest.fn().mockResolvedValue({ affected: 1 }) };
+    const events = { emit: jest.fn() };
+    const staff = { id: 3, role: 'inspector' };
+    const cases = new ReportService(repo as any, null, null, null,
+      { findOne: jest.fn().mockResolvedValue(staff) } as any, null, events as any);
+    let report: any = { id: 7, productId: 2, status: 'pending' };
+    for (const status of ['investigating','confirmed','resolved'] as const) {
+      repo.findOne.mockResolvedValue(report);
+      report = await cases.updateStatus(7, { status, note: 'Checked the batch' }, staff);
+    }
+    expect(report.history).toHaveLength(3);
+    expect(report.history[0]).toMatchObject({ actorId: 3, inspectorId: 3, at: expect.any(String) });
+    expect(events.emit).toHaveBeenCalledWith('truelabel.report.confirmed', expect.objectContaining({ reportId: 7 }));
+  });
+
+  it('F14 blocks bypasses and competing decisions', async () => {
+    const dto = { status: 'resolved' as const, note: 'Batch removed' };
+    const staff = { id: 3, role: 'inspector' };
+    await expect(service.updateStatus(7, dto, { ...staff, role: 'consumer' })).rejects.toThrow(ForbiddenException);
+    reports.findOne.mockResolvedValue({ status: 'pending' });
+    await expect(service.updateStatus(7, dto, staff)).rejects.toThrow(BadRequestException);
+    reports.findOne.mockResolvedValue({ status: 'confirmed', inspectorId: 8 });
+    await expect(service.updateStatus(7, dto, staff)).rejects.toThrow(ForbiddenException);
+    reports.findOne.mockResolvedValue({ status: 'confirmed', inspectorId: 3 });
+    Object.assign(reports, { update: jest.fn().mockResolvedValue({ affected: 0 }) });
+    await expect(service.updateStatus(7, dto, staff)).rejects.toThrow('Case changed');
   });
 
   it('filters complaint queue by status and category while preserving batch cluster telemetry', async () => {

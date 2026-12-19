@@ -1,5 +1,5 @@
 import {
-  BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional,
+  BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -11,7 +11,7 @@ import { FoodProduct } from '../../food-catalog/models/food-product.entity';
 import { User } from '../../identity/models/user.entity';
 import { FoodReport, ReportCategory, ReportStatus } from '../models/food-report.entity';
 import { ReportEvidence } from '../models/report-evidence.entity';
-import { CreateReportDto } from '../models/dto/create-report.dto';
+import { CreateReportDto, UpdateReportStatusDto } from '../models/dto/create-report.dto';
 import {
   EvidenceUpload,
   ReportEvidenceService,
@@ -27,6 +27,7 @@ export interface ReportStatistics {
   total: number;
   pending: number;
   investigating: number;
+  confirmed: number;
   resolved: number;
   dismissed: number;
   batchClusters: number;
@@ -41,10 +42,20 @@ const CATEGORY_LABELS: Record<ReportCategory, string> = {
 };
 
 const STATUS_LABELS: Record<ReportStatus, string> = {
-  pending: 'Pending review',
-  investigating: 'Investigating',
+  pending: 'Submitted',
+  investigating: 'Under review',
+  confirmed: 'Confirmed',
   resolved: 'Resolved',
-  dismissed: 'Dismissed',
+  dismissed: 'Rejected',
+};
+
+// F14: A rejected complaint is closed. Confirmed complaints require a resolution.
+const NEXT: Record<ReportStatus, ReportStatus[]> = {
+  pending: ['investigating'],
+  investigating: ['confirmed', 'dismissed'],
+  confirmed: ['resolved'],
+  dismissed: [],
+  resolved: [],
 };
 
 @Injectable()
@@ -167,17 +178,19 @@ export class ReportService {
   async getQuickStats(): Promise<ReportStatistics> {
     const compute = async (): Promise<ReportStatistics> => {
       try {
-        const [pending, investigating, resolved, dismissed] = await Promise.all([
+        const [pending, investigating, confirmed, resolved, dismissed] = await Promise.all([
           this.reportRepo.count({ where: { status: 'pending' } }),
           this.reportRepo.count({ where: { status: 'investigating' } }),
+          this.reportRepo.count({ where: { status: 'confirmed' } }),
           this.reportRepo.count({ where: { status: 'resolved' } }),
           this.reportRepo.count({ where: { status: 'dismissed' } }),
         ]);
 
         return {
-          total: pending + investigating + resolved + dismissed,
+          total: pending + investigating + confirmed + resolved + dismissed,
           pending,
           investigating,
+          confirmed,
           resolved,
           dismissed,
           batchClusters: 0,
@@ -213,6 +226,7 @@ export class ReportService {
       total: annotated.length,
       pending: annotated.filter((r) => r.status === 'pending').length,
       investigating: annotated.filter((r) => r.status === 'investigating').length,
+      confirmed: annotated.filter((r) => r.status === 'confirmed').length,
       resolved: annotated.filter((r) => r.status === 'resolved').length,
       dismissed: annotated.filter((r) => r.status === 'dismissed').length,
       batchClusters: clusterKeys.size,
@@ -226,7 +240,12 @@ export class ReportService {
       filtered = filtered.filter((r) => r.category === filter.category);
     }
 
-    return { reports: filtered, stats };
+    const inspectors = await this.userRepo?.find({
+      where: { role: 'inspector', isVerified: true }, select: ['id', 'name'], order: { name: 'ASC' },
+    }) || [];
+    return { reports: filtered.map(r => ({
+      ...r, inspector: inspectors.find(i => i.id === r.inspectorId)?.name,
+    })), stats, inspectors };
   }
 
   // Feature F13: Private evidence requires either the reporter or inspector/admin role.
@@ -245,17 +264,35 @@ export class ReportService {
     return { access, mimeType: evidence.mimeType };
   }
 
-  // Feature F13 (interim F14 status control): Inspector/admin status transitions.
-  async updateStatus(id: number, status: Exclude<ReportStatus, 'pending'>, role: string) {
-    if (role !== 'inspector' && role !== 'admin') {
-      throw new ForbiddenException('Only inspectors or admins may update reports');
-    }
+  // F14: Compare-and-set keeps the decision and timeline atomic across concurrent requests.
+  async updateStatus(id: number, dto: UpdateReportStatusDto, user: { id: number; role: string }) {
+    if (!['admin', 'inspector'].includes(user.role)) throw new ForbiddenException('Staff only');
     const report = await this.reportRepo.findOne({ where: { id } });
     if (!report) throw new NotFoundException('Complaint not found');
-    report.status = status;
-    const saved = await this.reportRepo.save(report);
-    await this.emitReportChanged(saved.productId, saved.id);
-    return saved;
+    const { status } = dto;
+    if (!NEXT[report.status]?.includes(status)) throw new BadRequestException('Invalid investigation step');
+    const note = typeof dto.note === 'string' ? dto.note.trim() : '';
+    if (note.length < 5 || note.length > 500) throw new BadRequestException('Explain the update in 5–500 characters');
+    if (report.inspectorId && report.inspectorId !== user.id && user.role !== 'admin') {
+      throw new ForbiddenException('Only the assigned inspector or an administrator can decide this case');
+    }
+    const inspectorId = report.inspectorId || Number(dto.inspectorId || user.id);
+    if (!report.inspectorId && (!Number.isSafeInteger(inspectorId) || !await this.userRepo?.findOne({
+      where: { id: inspectorId, role: 'inspector', isVerified: true },
+    }))) throw new BadRequestException('Select a verified inspector');
+    const history = [...(report.history || []), {
+      actorId: user.id, inspectorId, status, note, at: new Date().toISOString(),
+    }];
+    const result = await this.reportRepo.update({ id, status: report.status }, { status, inspectorId, history });
+    if (!result.affected) throw new ConflictException('Case changed. Refresh the queue.');
+    if (status === 'confirmed') {
+      // F08 receives a referral, never an automatic public recall.
+      this.eventEmitter?.emit(DOMAIN_EVENTS.REPORT_CONFIRMED, {
+        reportId: id, productId: report.productId, batchCode: report.batchCode, inspectorId,
+      });
+    }
+    await this.emitReportChanged(report.productId, id);
+    return { ...report, status, inspectorId, history };
   }
 
   private async requireAuthorizedEvidence(
@@ -293,6 +330,15 @@ export class ReportService {
   private formatReport(report: FoodReport, linkedCount: number) {
     return {
       ...report,
+      needsAssignment: !report.inspectorId,
+      steps: NEXT[report.status]?.map(value => ({ value, label: STATUS_LABELS[value] })),
+      timeline: [
+        { label: STATUS_LABELS.pending, at: report.createdAt && new Date(report.createdAt).toISOString(), note: '' },
+        ...(!report.history?.length && report.status !== 'pending'
+          ? [{ label: STATUS_LABELS[report.status], at: report.updatedAt && new Date(report.updatedAt).toISOString(), note: 'Legacy status' }]
+          : []),
+        ...(report.history || []).map(h => ({ label: STATUS_LABELS[h.status], at: h.at, note: h.note })),
+      ],
       linkedCount,
       hasLinkedBatchCluster: Boolean(report.batchCode && linkedCount > 1),
       categoryLabel: CATEGORY_LABELS[report.category] || report.category,

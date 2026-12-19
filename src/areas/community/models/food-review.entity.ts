@@ -44,7 +44,7 @@ export class FoodReview {
   @Column({ type: 'float', default: 1 })
   credibilityWeight: number;
 
-  // F12 will manage hidden/visible transitions and audit logging later.
+  // F12: Visibility changes are recorded in moderation_actions.
   @Column({ length: 20, default: 'visible' })
   visibility: 'visible' | 'hidden';
 

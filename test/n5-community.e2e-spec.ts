@@ -147,7 +147,7 @@ describe('N5 & F12 community portal (E2E)', () => {
     await admin
       .post(`/community/content-flags/${flagIdMatch![1]}/moderate?status=pending`)
       .type('form')
-      .send({ _csrf: adminToken, action: 'hide' })
+      .send({ _csrf: adminToken, action: 'hide', note: 'Reviewed community guidelines' })
       .expect(302);
     expect((await request(server).get('/community/feed')).text).not.toContain('N5 test question');
 
@@ -155,7 +155,7 @@ describe('N5 & F12 community portal (E2E)', () => {
     await admin
       .post(`/community/content-flags/${flagIdMatch![1]}/moderate?status=resolved`)
       .type('form')
-      .send({ _csrf: adminToken, action: 'restore' })
+      .send({ _csrf: adminToken, action: 'restore', note: 'Reviewed community guidelines' })
       .expect(302);
     expect((await request(server).get('/community/feed')).text).toContain('N5 test question');
   }, 30000);

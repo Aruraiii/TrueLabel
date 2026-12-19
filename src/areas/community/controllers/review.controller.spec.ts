@@ -123,10 +123,10 @@ describe('ReviewController (F11)', () => {
     const res = { redirect: jest.fn() } as any;
 
     // Act
-    await controller.adminRemove(2, { session: { user: { id: 1, role: 'admin' } } } as any, res);
+    await controller.adminRemove(2, { session: { user: { id: 1, role: 'admin' } } } as any, res, 'Spam content');
 
     // Assert
-    expect(service.adminRemove).toHaveBeenCalledWith(2, expect.objectContaining({ role: 'admin' }));
+    expect(service.adminRemove).toHaveBeenCalledWith(2, expect.objectContaining({ role: 'admin' }), 'Spam content');
     expect(res.redirect).toHaveBeenCalledWith(
       expect.stringContaining('/community/products/5/reviews?success='),
     );
@@ -142,14 +142,14 @@ describe('ReviewController (F11)', () => {
       2,
       'hidden',
       { session: { user: { id: 1, role: 'admin' } } } as any,
-      res,
+      res, 'Spam content',
     );
 
     // Assert
     expect(service.adminToggleVisibility).toHaveBeenCalledWith(
       2,
       'hidden',
-      expect.objectContaining({ role: 'admin' }),
+      expect.objectContaining({ role: 'admin' }), 'Spam content',
     );
     expect(res.redirect).toHaveBeenCalledWith(
       expect.stringContaining('/community/products/5/reviews?success='),

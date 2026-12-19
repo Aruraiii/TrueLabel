@@ -21,6 +21,16 @@ export class CreateReportDto {
 }
 
 export class UpdateReportStatusDto {
-  @IsIn(['investigating', 'resolved', 'dismissed'])
-  status: 'investigating' | 'resolved' | 'dismissed';
+  @IsIn(['investigating', 'confirmed', 'resolved', 'dismissed'])
+  status: 'investigating' | 'confirmed' | 'resolved' | 'dismissed';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  inspectorId?: string;
+
+  @IsString()
+  @MinLength(5)
+  @MaxLength(500)
+  note: string;
 }

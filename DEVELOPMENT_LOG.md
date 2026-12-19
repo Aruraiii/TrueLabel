@@ -1942,3 +1942,10 @@
   - `npm run build` (`build:css` + `nest build`): Passed (exit code 0).
   - `npm test -- --passWithNoTests`: **65/65 unit test suites passed, 572/572 tests passed** (including `formulation-diff.engine.spec.ts`, `product-version.service.spec.ts`, `blog-content.engine.spec.ts`, `blog.service.spec.ts`, and `blog.controller.spec.ts`).
   - `DB_TYPE=sqljs NODE_ENV=test DB_DATABASE=:memory: npm run test:e2e -- --runInBand f21-n6-sprint3`: **1/1 E2E suite passed, 4/4 tests passed**.
+
+### 2026-12-19 21:27:55 +06:00 — Sprint 3 community workflows
+
+- F12 brings product reviews into the post and reply queue. Visibility decisions, audit records and author notifications commit together. Admins can review the latest 20 decisions at `/community/content-flags`.
+- F14 adds verified inspector assignment and timestamped case updates at `/community/reports/queue`. Reporters follow their cases at `/community/reports/mine`. Confirmation emits `truelabel.report.confirmed` for F08. The event alone does not publish a recall.
+- Apply `database/migrations/20261219_community_workflows.sql` before a PostgreSQL deployment with schema synchronization disabled. Existing pending, investigating and dismissed codes represent submitted, under review and rejected cases respectively.
+- Local verification passed with npm run build, 591 unit tests across 65 suites and 3 community end-to-end tests across 2 suites using SQL.js. No live database changes.

@@ -6,7 +6,7 @@ import { FoodProduct } from '../../food-catalog/models/food-product.entity';
 import { User } from '../../identity/models/user.entity';
 import { ReportEvidence } from './report-evidence.entity';
 
-export type ReportStatus = 'pending' | 'investigating' | 'resolved' | 'dismissed';
+export type ReportStatus = 'pending' | 'investigating' | 'confirmed' | 'resolved' | 'dismissed';
 export type ReportCategory = 'counterfeit' | 'spoiled' | 'contaminated' | 'damaged' | 'mislabelled';
 
 @Entity('food_reports')
@@ -44,7 +44,13 @@ export class FoodReport {
   @Column({ type: 'text' })
   description: string;
 
-  // F14 will add audited investigation transitions in Sprint 3.
+  // F14: Preserve legacy status codes for submitted, under review and rejected.
+  @Column({ type: 'int', nullable: true })
+  inspectorId: number | null;
+
+  @Column({ type: 'simple-json', nullable: true })
+  history: { status: ReportStatus; actorId: number; inspectorId: number; note: string; at: string }[] | null;
+
   @Column({ type: 'varchar', length: 20, default: 'pending' })
   status: ReportStatus;
 

@@ -8,6 +8,7 @@ import {
 } from 'typeorm';
 
 export type WatchNotificationType =
+  | 'moderation'
   | 'score_change'
   | 'label_change'
   | 'recall_alert'
