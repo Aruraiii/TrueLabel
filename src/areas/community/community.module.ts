@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { FoodProduct } from '../food-catalog/models/food-product.entity';
 import { User } from '../identity/models/user.entity';
 import { FoodReview } from './models/food-review.entity';
+import { ModerationAction } from './models/moderation-action.entity';
 import { FoodReport } from './models/food-report.entity';
 import { ReportEvidence } from './models/report-evidence.entity';
 import { ReviewController } from './controllers/review.controller';
@@ -18,7 +19,7 @@ import { CommunityService } from './services/community.service';
 // Feature F11 & F13: Community Area Module Registration
 @Module({
   imports: [TypeOrmModule.forFeature([
-    FoodReview, FoodReport, ReportEvidence, FoodProduct, User,
+    FoodReview, FoodReport, ModerationAction, ReportEvidence, FoodProduct, User,
     CommunityPost, PostComment, PostReaction, CommunityContentFlag,
   ])],
   controllers: [ReviewController, ReportController, CommunityController],

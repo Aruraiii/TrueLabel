@@ -108,6 +108,15 @@ export class ReviewController {
     );
   }
 
+  // F12: Report a review for moderation.
+  @Post('reviews/:reviewId/flag')
+  @UseGuards(AuthenticatedGuard)
+  async flag(@Param('reviewId', ParseIntPipe) id: number, @Body('reason') reason: string,
+    @Req() req: Request, @Res() res: Response) {
+    const productId = await this.reviews.flag(id, req.session.user.id, reason);
+    return res.redirect('/community/products/' + productId + '/reviews?success=Report%20received');
+  }
+
   // Feature F12: Admin Moderation - permanently delete review
   @Post('reviews/:reviewId/admin-delete')
   @UseGuards(AuthenticatedGuard, RolesGuard)
@@ -116,8 +125,9 @@ export class ReviewController {
     @Param('reviewId', ParseIntPipe) id: number,
     @Req() req: Request,
     @Res() res: Response,
+    @Body('note') note?: string,
   ) {
-    const productId = await this.reviews.adminRemove(id, req.session.user);
+    const productId = await this.reviews.adminRemove(id, req.session.user, note);
     return res.redirect(
       `/community/products/${productId}/reviews?success=${encodeURIComponent('The customer review has been permanently deleted by administrator.')}`,
     );
@@ -132,11 +142,13 @@ export class ReviewController {
     @Body('visibility') visibility: 'visible' | 'hidden',
     @Req() req: Request,
     @Res() res: Response,
+    @Body('note') note?: string,
   ) {
     const review = await this.reviews.adminToggleVisibility(
       id,
-      visibility || 'hidden',
+      visibility,
       req.session.user,
+      note,
     );
     return res.redirect(
       `/community/products/${review.productId}/reviews?success=${encodeURIComponent(`Review visibility was updated to ${visibility}.`)}`,

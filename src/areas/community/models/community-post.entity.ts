@@ -1,4 +1,5 @@
 import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToOne, JoinColumn, Unique, Index } from 'typeorm';
+import { FoodReview } from './food-review.entity';
 import { User } from '../../identity/models/user.entity';
 import { FoodProduct } from '../../food-catalog/models/food-product.entity';
 
@@ -54,11 +55,17 @@ export class PostReaction {
   @CreateDateColumn() createdAt: Date;
 }
 
+
+// F12: A review or a post (with optional reply) shares one queue.
 @Entity('community_content_flags')
+@Unique(['reviewId', 'userId'])
 @Unique(['postId', 'commentKey', 'userId'])
 export class CommunityContentFlag {
   @PrimaryGeneratedColumn() id: number;
-  @Column() postId: number;
+  @Column({ type: 'int', nullable: true }) reviewId: number | null;
+  @ManyToOne(() => FoodReview, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'reviewId' }) review: FoodReview;
+  @Column({ type: 'int', nullable: true }) postId: number | null;
   @ManyToOne(() => CommunityPost, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'postId' }) post: CommunityPost;
   @Column({ default: 0 }) commentKey: number; // 0 = post, otherwise comment ID

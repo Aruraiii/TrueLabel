@@ -158,16 +158,27 @@ describe('ReviewService (F11)', () => {
   });
 
   describe('admin moderation (F12)', () => {
+    const manager = { findOneBy: jest.fn(), delete: jest.fn(), insert: jest.fn(), update: jest.fn(),
+      createQueryBuilder: jest.fn() };
+    beforeEach(() => {
+      manager.findOneBy.mockResolvedValue({ id: 10, productId: 5, userId: 99 });
+      manager.update.mockResolvedValue({ affected: 1 });
+      manager.createQueryBuilder.mockReturnValue({
+        insert: jest.fn().mockReturnThis(), into: jest.fn().mockReturnThis(),
+        values: jest.fn().mockReturnThis(), orIgnore: jest.fn().mockReturnThis(), execute: jest.fn(),
+      });
+      Object.assign(reviews, { manager: { transaction: fn => fn(manager) } });
+    });
     it('adminRemove should allow administrator to delete any review', async () => {
       // Arrange
       reviews.findOne.mockResolvedValue({ id: 10, productId: 5, userId: 99 });
 
       // Act
-      const productId = await service.adminRemove(10, { id: 1, role: 'admin' });
+      const productId = await service.adminRemove(10, { id: 1, role: 'admin' }, 'Misleading claims');
 
       // Assert
       expect(productId).toBe(5);
-      expect(reviews.remove).toHaveBeenCalled();
+      expect(manager.delete).toHaveBeenCalled();
     });
 
     it('adminRemove should throw ForbiddenException when non-admin attempts removal', async () => {
@@ -182,11 +193,13 @@ describe('ReviewService (F11)', () => {
       reviews.findOne.mockResolvedValue(reviewObj);
 
       // Act
-      const updated = await service.adminToggleVisibility(10, 'hidden', { id: 1, role: 'admin' });
+      const updated = await service.adminToggleVisibility(10, 'hidden', { id: 1, role: 'admin' }, 'Misleading claims');
 
       // Assert
       expect(updated.visibility).toBe('hidden');
-      expect(reviews.save).toHaveBeenCalled();
+      expect(manager.insert).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+        target: 'review', action: 'hide', adminId: 1, reason: 'Misleading claims',
+      }));
     });
 
     it('adminToggleVisibility should throw ForbiddenException for non-admin', async () => {

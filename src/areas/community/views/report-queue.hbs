@@ -47,7 +47,7 @@
     <div class="p-5">
       <span class="text-xs font-medium text-slate-500 block">Total docket entries</span>
       <div class="text-2xl sm:text-3xl font-black text-slate-900 font-mono mt-1">{{stats.total}}</div>
-      <span class="text-[11px] text-slate-400 block mt-0.5">{{stats.resolved}} resolved, {{stats.dismissed}} dismissed</span>
+      <span class="text-[11px] text-slate-400 block mt-0.5">{{stats.resolved}} resolved, {{stats.confirmed}} confirmed, {{stats.dismissed}} rejected</span>
     </div>
   </div>
 
@@ -57,10 +57,11 @@
       <label for="filter-status" class="block font-semibold text-slate-700 mb-1">Status</label>
       <select id="filter-status" name="status" class="border border-slate-300 rounded-md px-3 py-2 text-xs bg-white">
         <option value="all" {{#if (eq selectedStatus 'all')}}selected{{/if}}>All statuses</option>
-        <option value="pending" {{#if (eq selectedStatus 'pending')}}selected{{/if}}>Pending review</option>
-        <option value="investigating" {{#if (eq selectedStatus 'investigating')}}selected{{/if}}>Investigating</option>
+        <option value="pending" {{#if (eq selectedStatus 'pending')}}selected{{/if}}>Submitted</option>
+        <option value="investigating" {{#if (eq selectedStatus 'investigating')}}selected{{/if}}>Under review</option>
+        <option value="confirmed" {{#if (eq selectedStatus 'confirmed')}}selected{{/if}}>Confirmed</option>
         <option value="resolved" {{#if (eq selectedStatus 'resolved')}}selected{{/if}}>Resolved</option>
-        <option value="dismissed" {{#if (eq selectedStatus 'dismissed')}}selected{{/if}}>Dismissed</option>
+        <option value="dismissed" {{#if (eq selectedStatus 'dismissed')}}selected{{/if}}>Rejected</option>
       </select>
     </div>
     <div>
@@ -147,18 +148,37 @@
                       {{this.statusLabel}}
                     </span>
                   </div>
-                  <form action="/community/reports/{{this.id}}/status" method="POST" class="inline-flex items-center gap-1.5">
-                    <input type="hidden" name="_csrf" value="{{../csrfToken}}">
-                    <label for="report-{{this.id}}" class="sr-only">Update status</label>
-                    <select id="report-{{this.id}}" name="status" class="min-h-[44px] sm:min-h-[36px] border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-                      <option value="investigating" {{#if (eq this.status 'investigating')}}selected{{/if}}>Investigating</option>
-                      <option value="resolved" {{#if (eq this.status 'resolved')}}selected{{/if}}>Resolved</option>
-                      <option value="dismissed" {{#if (eq this.status 'dismissed')}}selected{{/if}}>Dismissed</option>
-                    </select>
-                    <button type="submit" class="tl-btn tl-btn-sm tl-btn-dark">
-                      Update
-                    </button>
+                  {{#if inspector}}Assigned to {{inspector}}{{/if}}
+                  <details class="text-left text-xs whitespace-normal py-2">
+  <summary class="cursor-pointer font-semibold">Investigation timeline</summary>
+  <ol class="space-y-2 mt-2">
+    {{#each timeline}}
+      <li class="break-words"><strong>{{label}}</strong> · <time>{{at}}</time><p>{{note}}</p></li>
+    {{/each}}
+  </ol>
+</details>
+                  {{#if steps.length}}
+                  <form action="/community/reports/{{id}}/status" method="POST" class="grid gap-2 text-left whitespace-normal min-w-[220px]">
+                    <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+                    {{#if needsAssignment}}
+                    <label>Assign inspector
+                      <select required name="inspectorId" class="w-full border rounded p-2 dark:bg-slate-900">
+                        <option value="">Choose inspector</option>
+                        {{#each @root.inspectors}}<option value="{{id}}">{{name}} (#{{id}})</option>{{/each}}
+                      </select>
+                    </label>
+                    {{/if}}
+                    <label>Next status
+                      <select name="status" class="w-full border rounded p-2 dark:bg-slate-900">
+                        {{#each steps}}<option value="{{value}}">{{label}}</option>{{/each}}
+                      </select>
+                    </label>
+                    <label>Update visible to reporter
+                      <textarea name="note" required minlength="5" maxlength="500" class="w-full border rounded p-2 dark:bg-slate-900"></textarea>
+                    </label>
+                    <button class="tl-btn tl-btn-sm tl-btn-dark">Save update</button>
                   </form>
+                  {{/if}}
                 </td>
               </tr>
             {{/each}}

@@ -11,6 +11,8 @@ import { FoodProduct } from '../../food-catalog/models/food-product.entity';
 import { User } from '../../identity/models/user.entity';
 import { FoodReview } from '../models/food-review.entity';
 import { CreateReviewDto } from '../models/dto/create-review.dto';
+import { decide } from './moderation';
+import { CommunityContentFlag } from '../models/community-post.entity';
 import { CredibilityCalculator } from './credibility-calculator';
 
 export interface DimensionMetric {
@@ -186,34 +188,41 @@ export class ReviewService {
     return review.productId;
   }
 
-  // Feature F12: Administrative moderation - permanently delete any review
-  async adminRemove(reviewId: number, user: { id: number; role: string }) {
-    if (user.role !== 'admin') {
-      throw new ForbiddenException('Only system administrators can delete customer reviews');
-    }
-    const review = await this.reviewRepo.findOne({ where: { id: reviewId } });
+  // F12: One flag per reporter and review.
+  async flag(reviewId: number, userId: number, input: string) {
+    const reason = typeof input === 'string' ? input.trim() : '';
+    if (reason.length < 5 || reason.length > 500) throw new BadRequestException('Explain the report in 5–500 characters');
+    const review = await this.reviewRepo.findOneBy({ id: reviewId, visibility: 'visible' });
     if (!review) throw new NotFoundException('Review not found');
-    const productId = review.productId;
-    await this.reviewRepo.remove(review);
+    if (review.userId === userId) throw new ForbiddenException('Cannot flag your own review');
+    await this.reviewRepo.manager.createQueryBuilder().insert().into(CommunityContentFlag)
+      .values({ reviewId, userId, reason }).orIgnore().execute();
+    return review.productId;
+  }
+
+  // F12: Direct admin controls share the same audit and notification transaction.
+  async adminRemove(reviewId: number, user: SessionViewer, note?: string) {
+    if (user.role !== 'admin') throw new ForbiddenException('Admins only');
+    const productId = await this.reviewRepo.manager.transaction(manager =>
+      decide(manager, user.id, 'review', reviewId, 'delete', note));
     await this.emitReviewChanged(productId);
     return productId;
   }
 
-  // Feature F12: Administrative moderation - toggle review visibility
-  async adminToggleVisibility(
-    reviewId: number,
-    visibility: 'visible' | 'hidden',
-    user: { id: number; role: string },
-  ) {
-    if (user.role !== 'admin') {
-      throw new ForbiddenException('Only system administrators can moderate review visibility');
-    }
-    const review = await this.reviewRepo.findOne({ where: { id: reviewId } });
-    if (!review) throw new NotFoundException('Review not found');
-    review.visibility = visibility;
-    const saved = await this.reviewRepo.save(review);
-    await this.emitReviewChanged(saved.productId);
-    return saved;
+  // F12: Hidden reviews remain reachable through a resolved moderation flag.
+  async adminToggleVisibility(reviewId: number, visibility: 'visible' | 'hidden', user: SessionViewer, note?: string) {
+    if (user.role !== 'admin') throw new ForbiddenException('Admins only');
+    if (!['hidden','visible'].includes(visibility)) throw new BadRequestException('Invalid visibility');
+    const productId = await this.reviewRepo.manager.transaction(async manager => {
+      const product = await decide(manager, user.id, 'review', reviewId, visibility === 'hidden' ? 'hide' : 'restore', note);
+      if (visibility === 'hidden') {
+        await manager.createQueryBuilder().insert().into(CommunityContentFlag)
+          .values({ reviewId, userId: user.id, reason: note.trim(), status: 'resolved' }).orIgnore().execute();
+      }
+      return product;
+    });
+    await this.emitReviewChanged(productId);
+    return { productId, visibility };
   }
 
   // Feature F11: Product owner manufacturer or admin may publish an official response.

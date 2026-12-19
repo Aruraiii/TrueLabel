@@ -16,6 +16,7 @@ import { FoodSafetyDocument } from '../areas/food-safety/models/food-safety-docu
 import { ManufacturerLicence } from '../areas/food-safety/models/manufacturer-licence.entity';
 import { FoodBatch } from '../areas/food-safety/models/food-batch.entity';
 import { FoodReview } from '../areas/community/models/food-review.entity';
+import { ModerationAction } from '../areas/community/models/moderation-action.entity';
 import { FoodReport } from '../areas/community/models/food-report.entity';
 import { ReportEvidence } from '../areas/community/models/report-evidence.entity';
 import { FoodRule } from '../areas/admin/models/food-rule.entity';
@@ -62,7 +63,7 @@ const ALL_ENTITIES = [
   ManufacturerLicence,
   FoodBatch,
   FoodReview,
-  FoodReport,
+  FoodReport, ModerationAction,
   ReportEvidence,
   CommunityPost, PostComment, PostReaction, CommunityContentFlag,
   FoodRule,
