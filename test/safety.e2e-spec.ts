@@ -127,4 +127,20 @@ describe('Food Safety & Licences (E2E Integration Test - F06)', () => {
     expect(adminRes.text).toContain('Users:');
     expect(adminRes.text).toContain('/community/reports/queue');
   });
+
+  // Feature F08: Food recalls and safety alerts
+  it('GET /safety/alerts should return 200 OK and render recalls docket', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/safety/alerts')
+      .expect(200);
+
+    expect(response.text).toContain('Recalls and safety alerts');
+    expect(response.text).toContain('Food safety disclaimer');
+  });
+
+  it('GET /safety/alerts/new without authentication should require login (401)', async () => {
+    await request(app.getHttpServer())
+      .get('/safety/alerts/new')
+      .expect(401);
+  });
 });

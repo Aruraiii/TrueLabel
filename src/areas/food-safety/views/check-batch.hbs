@@ -13,6 +13,12 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+      <a
+        href="/safety/alerts"
+        class="tl-btn tl-btn-secondary"
+      >
+        Recalls &amp; alerts
+      </a>
       {{#if (eq user.role 'consumer')}}
         <a
           href="/personal/history?checkType=batch_check"

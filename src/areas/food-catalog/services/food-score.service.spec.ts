@@ -178,10 +178,10 @@ describe('FoodScoreService (Feature F04 Unit Tests)', () => {
       const sumWeighted = firstRun.components.reduce((acc, c) => acc + c.weightedContribution, 0);
       expect(Math.abs(sumWeighted - firstRun.rawWeightedScore)).toBeLessThanOrEqual(0.2);
 
-      // Recall pillar remains honestly flagged as provisional pending Sprint 3 F08 recall feed
+      // Recall pillar now integrates live F08 inspector alerts and is no longer provisional
       const recallComp = firstRun.components.find((c) => c.key === 'recall');
       const communityComp = firstRun.components.find((c) => c.key === 'community');
-      expect(recallComp?.provisional).toBe(true);
+      expect(recallComp?.provisional).toBe(false);
       expect(communityComp?.provisional).toBe(false);
     });
 
@@ -211,9 +211,10 @@ describe('FoodScoreService (Feature F04 Unit Tests)', () => {
 
       expect(result.isProvisional).toBe(true);
       expect(result.provisionalComponents).toEqual(
-        expect.arrayContaining(['ingredient', 'nutrition', 'verification', 'recall', 'community']),
+        expect.arrayContaining(['ingredient', 'nutrition', 'verification', 'community']),
       );
-      expect(result.provisionalDisclaimer).toContain('5 components use a clearly labelled provisional baseline');
+      expect(result.provisionalComponents).not.toContain('recall');
+      expect(result.provisionalDisclaimer).toContain('4 components use a clearly labelled provisional baseline');
     });
 
     it('enforces statutory quarantine cap <= 35 when product status is banned', () => {
@@ -291,6 +292,62 @@ describe('FoodScoreService (Feature F04 Unit Tests)', () => {
       expect(cleanRecall).toBe(95);
       expect(troubledRecall).toBeLessThan(cleanRecall - 40);
       expect(troubled.components.find((c) => c.key === 'recall')!.rationale).toContain('batch anomaly cluster');
+    });
+
+    it('penalizes open F08 recalls and advisories while retaining closed alerts without penalty', () => {
+      const product = makeHealthyProduct();
+      const ingredientReport = analyzer.buildProductAnalysisReport([], [], product.category);
+
+      const withClosedOnly = service.computeScoreBreakdown({
+        product,
+        ingredientReport,
+        documents: [],
+        licences: [],
+        reviews: [],
+        reports: [],
+        alerts: [
+          { id: 1, alertType: 'recall', severity: 'critical', status: 'closed' } as any,
+        ],
+      });
+
+      const withOpenRecall = service.computeScoreBreakdown({
+        product,
+        ingredientReport,
+        documents: [],
+        licences: [],
+        reviews: [],
+        reports: [],
+        alerts: [
+          { id: 2, alertType: 'recall', severity: 'critical', status: 'open' } as any,
+        ],
+      });
+
+      const withOpenAdvisory = service.computeScoreBreakdown({
+        product,
+        ingredientReport,
+        documents: [],
+        licences: [],
+        reviews: [],
+        reports: [],
+        alerts: [
+          { id: 3, alertType: 'advisory', severity: 'warning', status: 'open' } as any,
+        ],
+      });
+
+      const closedComp = withClosedOnly.components.find((c) => c.key === 'recall')!;
+      const recallComp = withOpenRecall.components.find((c) => c.key === 'recall')!;
+      const advComp = withOpenAdvisory.components.find((c) => c.key === 'recall')!;
+
+      expect(closedComp.score).toBe(95);
+      expect(closedComp.rationale).toContain('1 closed historical alert');
+      expect(closedComp.provisional).toBe(false);
+
+      expect(recallComp.score).toBe(35);
+      expect(recallComp.rationale).toContain('1 active F08 recall');
+      expect(recallComp.evidenceSummary).toContain('1 active alert');
+
+      expect(advComp.score).toBe(75);
+      expect(advComp.rationale).toContain('1 active F08 advisory');
     });
 
     it('converts Sodium to Salt equivalent (Sodium * 2.5) when Salt row is absent', () => {

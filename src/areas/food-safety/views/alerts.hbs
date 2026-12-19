@@ -1,0 +1,329 @@
+<!-- Feature F08: Food recalls and safety alerts notice board -->
+<div class="max-w-6xl mx-auto space-y-8">
+
+  <!-- Editorial Header (no eyebrow chrome, plain active-voice copy) -->
+  <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-6">
+    <div class="space-y-2 max-w-2xl">
+      <h1 class="text-3xl sm:text-4xl font-display font-extrabold text-slate-950 dark:text-white tracking-tight leading-tight">
+        Recalls and safety alerts
+      </h1>
+      <p class="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+        Inspector-issued recalls and food safety advisories linked to specific catalog foods and production batches. Closed notices remain here for audit history.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+      <a href="/safety/batches" class="tl-btn tl-btn-secondary">
+        Check batch code
+      </a>
+      {{#if (or (eq user.role 'inspector') (eq user.role 'admin'))}}
+        <a href="/safety/alerts/new" class="tl-btn tl-btn-danger">
+          Issue recall or advisory
+        </a>
+      {{/if}}
+    </div>
+  </header>
+
+  <!-- Inline Docket Summary Strip (connected hairline bar, not floating cards) -->
+  <div class="grid grid-cols-2 md:grid-cols-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y md:divide-y-0 md:divide-x divide-slate-200 dark:divide-slate-800 overflow-hidden">
+    <div class="p-4 sm:p-5">
+      <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Open alerts</div>
+      <div class="text-2xl sm:text-3xl font-mono font-extrabold font-tabular text-slate-950 dark:text-white mt-1">{{stats.open}}</div>
+    </div>
+    <div class="p-4 sm:p-5">
+      <div class="text-xs font-medium text-rose-700 dark:text-rose-400">Class I critical open</div>
+      <div class="text-2xl sm:text-3xl font-mono font-extrabold font-tabular text-rose-700 dark:text-rose-400 mt-1">{{stats.criticalOpen}}</div>
+    </div>
+    <div class="p-4 sm:p-5">
+      <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Open recalls / advisories</div>
+      <div class="text-2xl sm:text-3xl font-mono font-extrabold font-tabular text-slate-950 dark:text-white mt-1">{{stats.recallsOpen}} / {{stats.advisoriesOpen}}</div>
+    </div>
+    <div class="p-4 sm:p-5">
+      <div class="text-xs font-medium text-emerald-700 dark:text-emerald-400">Closed (retained)</div>
+      <div class="text-2xl sm:text-3xl font-mono font-extrabold font-tabular text-emerald-700 dark:text-emerald-400 mt-1">{{stats.closed}}</div>
+    </div>
+  </div>
+
+  <!-- Filter & Search Bar -->
+  <section class="space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+      <!-- Status Tabs (44px touch targets) -->
+      <div class="flex flex-wrap items-center gap-2">
+        <a
+          href="/safety/alerts{{#if query}}?q={{urlEncode query}}{{/if}}"
+          class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors {{#if (eq currentFilter.status 'all')}}bg-slate-950 dark:bg-slate-100 text-white dark:text-slate-950{{else}}text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{{/if}}"
+        >
+          All ({{stats.total}})
+        </a>
+        <a
+          href="/safety/alerts?status=open{{#if query}}&q={{urlEncode query}}{{/if}}"
+          class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors {{#if (eq currentFilter.status 'open')}}bg-rose-700 text-white{{else}}text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{{/if}}"
+        >
+          Open ({{stats.open}})
+        </a>
+        <a
+          href="/safety/alerts?status=closed{{#if query}}&q={{urlEncode query}}{{/if}}"
+          class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors {{#if (eq currentFilter.status 'closed')}}bg-emerald-700 text-white{{else}}text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{{/if}}"
+        >
+          Closed history ({{stats.closed}})
+        </a>
+      </div>
+
+      <!-- Search + Severity Select -->
+      <form action="/safety/alerts" method="GET" class="flex flex-col sm:flex-row gap-2 w-full lg:w-auto">
+        {{#if (ne currentFilter.status 'all')}}
+          <input type="hidden" name="status" value="{{currentFilter.status}}">
+        {{/if}}
+        <select
+          name="severity"
+          aria-label="Filter by severity"
+          class="min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100"
+        >
+          <option value="all" {{#if (eq selectedSeverity 'all')}}selected{{/if}}>All severities</option>
+          <option value="critical" {{#if (eq selectedSeverity 'critical')}}selected{{/if}}>Class I Critical</option>
+          <option value="warning" {{#if (eq selectedSeverity 'warning')}}selected{{/if}}>Class II Warning</option>
+          <option value="info" {{#if (eq selectedSeverity 'info')}}selected{{/if}}>Advisory Notice</option>
+        </select>
+        <input
+          type="search"
+          name="q"
+          value="{{query}}"
+          placeholder="Search ref, food, or batch"
+          class="min-h-[44px] w-full sm:w-56 px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-700 focus:outline-none"
+        />
+        <button type="submit" class="tl-btn tl-btn-dark">
+          Filter
+        </button>
+      </form>
+    </div>
+
+    <!-- Recall & Advisory Notice List -->
+    {{#if alerts.length}}
+      <div class="space-y-4">
+        {{#each alerts}}
+          <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-l-4 {{this.containerAccentClass}} rounded-xl p-5 sm:p-6 space-y-4 {{#if this.isClosed}}opacity-90{{/if}}">
+
+            <!-- Notice Header -->
+            <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
+              <div class="space-y-2 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded text-xs font-bold border {{this.badgeClass}}">
+                    {{this.severityLabel}} {{this.typeLabel}}
+                  </span>
+                  <span class="px-2 py-0.5 rounded text-xs font-semibold border {{this.statusBadgeClass}}">
+                    {{this.statusLabel}}
+                  </span>
+                  <span class="font-mono text-xs text-slate-500 dark:text-slate-400">
+                    {{this.referenceCode}}
+                  </span>
+                  {{#if this.batchCode}}
+                    <a
+                      href="/safety/batches?batchCode={{urlEncode this.batchCode}}"
+                      class="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-emerald-600 transition-colors"
+                    >
+                      Batch {{this.batchCode}}
+                    </a>
+                  {{/if}}
+                </div>
+
+                <h2 class="text-lg sm:text-xl font-display font-bold text-slate-950 dark:text-white leading-snug">
+                  {{this.title}}
+                </h2>
+
+                <div class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                  Product:
+                  <a href="/catalog/product/{{this.productId}}" class="font-semibold text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 underline underline-offset-2">
+                    {{this.productName}}
+                  </a>
+                  {{#if this.productBrand}}
+                    <span class="text-slate-500 dark:text-slate-400">({{this.productBrand}})</span>
+                  {{/if}}
+                </div>
+              </div>
+
+              <!-- Actions -->
+              <div class="flex flex-wrap md:flex-col items-stretch gap-2 shrink-0">
+                <a href="/catalog/product/{{this.productId}}" class="tl-btn tl-btn-sm tl-btn-secondary justify-center">
+                  Open food page
+                </a>
+                {{#if (and this.isOpen (or (eq @root.user.role 'inspector') (eq @root.user.role 'admin')))}}
+                  <button
+                    type="button"
+                    onclick="openCloseAlertModal(this)"
+                    data-alert-id="{{this.id}}"
+                    data-alert-ref="{{this.referenceCode}}"
+                    data-alert-title="{{this.title}}"
+                    class="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center px-3.5 py-1.5 rounded-lg border border-emerald-700 dark:border-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 text-xs font-bold text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors"
+                  >
+                    Close alert
+                  </button>
+                {{/if}}
+              </div>
+            </div>
+
+            <!-- Reason & Consumer Guidance -->
+            <div class="space-y-3 max-w-3xl">
+              <p class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                {{this.reason}}
+              </p>
+
+              {{#if this.guidance}}
+                <div class="p-3.5 rounded-lg text-xs sm:text-sm leading-relaxed {{#if this.showMedicalHelp}}bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200{{else}}bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300{{/if}}">
+                  {{#if this.showMedicalHelp}}
+                    <strong class="font-bold block mb-0.5">Medical and safety help</strong>
+                  {{else}}
+                    <strong class="font-bold block mb-0.5">Recommended action</strong>
+                  {{/if}}
+                  {{this.guidance}}
+                </div>
+              {{/if}}
+            </div>
+
+            <!-- Audit Metadata Footer -->
+            <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-x-6 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <span>Issued by <strong class="text-slate-800 dark:text-slate-200">{{this.issuedByName}}</strong> (<span class="font-mono">{{this.issuedAtFormatted}}</span>)</span>
+              {{#if this.affectedWindowLabel}}
+                <span>Affected dates: <strong class="font-mono text-slate-800 dark:text-slate-200">{{this.affectedWindowLabel}}</strong></span>
+              {{/if}}
+              {{#if this.sourceReportRef}}
+                <span>Triggered from complaint <strong class="font-mono text-slate-800 dark:text-slate-200">{{this.sourceReportRef}}</strong></span>
+              {{/if}}
+              <span>Watchers notified: <strong class="font-mono text-slate-800 dark:text-slate-200">{{this.watchersNotifiedCount}}</strong></span>
+            </div>
+
+            <!-- Retained Closure Audit Record -->
+            {{#if this.isClosed}}
+              <div class="p-3.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-950 dark:text-emerald-200 space-y-1">
+                <div class="font-bold">
+                  Closed by {{this.closedByName}} on <span class="font-mono">{{this.closedAtFormatted}}</span>
+                </div>
+                <p class="leading-relaxed">{{this.closureNote}}</p>
+              </div>
+            {{/if}}
+          </article>
+        {{/each}}
+      </div>
+
+      {{> _pagination}}
+    {{else}}
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center space-y-2">
+        <h2 class="text-base font-bold text-slate-900 dark:text-white">No safety alerts match this filter</h2>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+          Switch to All alerts or clear your search term to inspect open and closed records.
+        </p>
+        <div class="pt-2">
+          <a href="/safety/alerts" class="tl-btn tl-btn-secondary">
+            Show all alerts
+          </a>
+        </div>
+      </div>
+    {{/if}}
+  </section>
+
+  <!-- Statutory Disclaimer -->
+  <aside class="p-4 sm:p-5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+    <strong class="font-bold text-slate-900 dark:text-slate-200 block mb-1">Food safety disclaimer</strong>
+    Recall and advisory notices on TrueLabel are informational and summarize inspector-recorded safety actions. They do not replace official notices from national food-safety authorities, laboratory testing, or medical care. If you suspect foodborne illness or an allergic reaction, seek medical help immediately.
+  </aside>
+</div>
+
+{{#if (or (eq user.role 'inspector') (eq user.role 'admin'))}}
+  <!-- Centered Close Recall Modal (outside scroll containers, full viewport overlay) -->
+  <div
+    id="closeAlertModal"
+    class="hidden fixed inset-0 z-[100] !m-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="closeAlertModalTitle"
+  >
+    <div
+      class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl"
+      onclick="event.stopPropagation()"
+    >
+      <div class="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4">
+        <div>
+          <h2 id="closeAlertModalTitle" class="text-lg font-display font-bold text-slate-950 dark:text-white">
+            Close alert <span id="closeAlertModalRef" class="font-mono"></span>
+          </h2>
+          <p id="closeAlertModalHeadline" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
+        </div>
+        <button
+          type="button"
+          onclick="closeCloseAlertModal()"
+          aria-label="Close dialog"
+          class="min-h-[44px] min-w-[44px] -mr-2 -mt-1 flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="closeAlertModalForm" method="POST" action="" class="p-5 sm:p-6 space-y-4">
+        <input type="hidden" name="_csrf" value="{{csrfToken}}">
+        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          Closing this alert removes the active warning banner from the food page while keeping the full recall notice and your closure note in the permanent audit log.
+        </p>
+        <div class="space-y-1.5">
+          <label for="closureNoteInput" class="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+            Closure note <span class="text-rose-600">*</span>
+          </label>
+          <textarea
+            id="closureNoteInput"
+            name="closureNote"
+            rows="4"
+            required
+            minlength="5"
+            maxlength="1000"
+            placeholder="Record corrective action, lab re-test clearance, or stock withdrawal confirmation..."
+            class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:border-emerald-700 focus:outline-none"
+          ></textarea>
+        </div>
+
+        <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeCloseAlertModal()" class="tl-btn tl-btn-secondary">
+            Cancel
+          </button>
+          <button type="submit" class="tl-btn tl-btn-primary">
+            Close alert and save audit note
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const modal = document.getElementById('closeAlertModal');
+      const form = document.getElementById('closeAlertModalForm');
+      const refEl = document.getElementById('closeAlertModalRef');
+      const headlineEl = document.getElementById('closeAlertModalHeadline');
+      const noteInput = document.getElementById('closureNoteInput');
+
+      window.openCloseAlertModal = function (btn) {
+        if (!modal || !form || !btn) return;
+        const id = btn.getAttribute('data-alert-id') || '';
+        const ref = btn.getAttribute('data-alert-ref') || '';
+        const title = btn.getAttribute('data-alert-title') || '';
+        form.action = '/safety/alerts/' + encodeURIComponent(id) + '/close';
+        if (refEl) refEl.textContent = ref;
+        if (headlineEl) headlineEl.textContent = title;
+        if (noteInput) noteInput.value = '';
+        modal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        if (noteInput) noteInput.focus();
+      };
+
+      window.closeCloseAlertModal = function () {
+        if (!modal) return;
+        modal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+      };
+
+      if (modal) modal.addEventListener('click', window.closeCloseAlertModal);
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+          window.closeCloseAlertModal();
+        }
+      });
+    })();
+  </script>
+{{/if}}

@@ -108,3 +108,23 @@ export interface SeedBatchDefinition {
   quantityUnits?: number;
   notes?: string;
 }
+
+export interface SeedFoodAlertDefinition {
+  referenceCode: string;
+  productBarcode: string;
+  batchCode?: string | null;
+  alertType: 'recall' | 'advisory';
+  severity: 'critical' | 'warning' | 'info';
+  status: 'open' | 'closed';
+  title: string;
+  reason: string;
+  guidance?: string | null;
+  affectedStartDate?: string | null;
+  affectedEndDate?: string | null;
+  sourceReportRef?: string | null;
+  issuedByName: string;
+  issuedAt: string;
+  closedByName?: string | null;
+  closedAt?: string | null;
+  closureNote?: string | null;
+}

@@ -10,6 +10,7 @@ import { PreferenceProfile } from '../areas/personal-food/models/preference-prof
 import { FoodSafetyDocument } from '../areas/food-safety/models/food-safety-document.entity';
 import { ManufacturerLicence } from '../areas/food-safety/models/manufacturer-licence.entity';
 import { FoodBatch } from '../areas/food-safety/models/food-batch.entity';
+import { FoodAlert } from '../areas/food-safety/models/food-alert.entity';
 import { FoodReview } from '../areas/community/models/food-review.entity';
 import { FoodReport } from '../areas/community/models/food-report.entity';
 import { FoodRule } from '../areas/admin/models/food-rule.entity';
@@ -27,6 +28,7 @@ import {
   SEED_MANUFACTURER_LICENCES,
   SEED_SAFETY_DOCUMENTS,
   SEED_FOOD_BATCHES,
+  SEED_FOOD_ALERTS,
   SEED_REVIEWS,
   SEED_REPORTS,
   SEED_FOOD_RULES,
@@ -73,6 +75,9 @@ export class SeedService {
     @InjectRepository(FoodBatch)
     private readonly batchRepo?: Repository<FoodBatch>,
     @Optional()
+    @InjectRepository(FoodAlert)
+    private readonly alertRepo?: Repository<FoodAlert>,
+    @Optional()
     private readonly catalogService?: CatalogService,
     @Optional()
     private readonly ingredientAnalyzer?: IngredientAnalyzerService,
@@ -94,6 +99,7 @@ export class SeedService {
     await this.seedManufacturerLicences();
     await this.seedFoodSafetyDocuments();
     await this.seedFoodBatches();
+    await this.seedFoodAlerts();
     await this.seedCommunityReviewsAndReports();
     await this.seedDietTemplates();
     await this.seedBlogContent();
@@ -683,6 +689,117 @@ export class SeedService {
     }
 
     this.logger.log(`Synchronized ${SEED_FOOD_BATCHES.length} F07 food batches.`);
+  }
+
+  /**
+   * Seed curated food recalls and safety advisories (Feature F08) idempotently by referenceCode.
+   */
+  private async seedFoodAlerts(): Promise<void> {
+    if (!this.alertRepo) {
+      return;
+    }
+
+    const inspectors = await this.userRepo.find({
+      where: { role: 'inspector' },
+      select: ['id', 'name'],
+    });
+    const defaultInspector = inspectors[0];
+
+    for (const def of SEED_FOOD_ALERTS) {
+      const product = await this.productRepo.findOne({
+        where: { barcode: def.productBarcode },
+        select: ['id', 'name', 'brand', 'barcode'],
+      });
+      if (!product) continue;
+
+      const normalizedBatchCode = def.batchCode ? def.batchCode.trim().toUpperCase() : null;
+      let batchId: number | null = null;
+      if (normalizedBatchCode && this.batchRepo) {
+        const batch = await this.batchRepo.findOne({
+          where: { batchCode: normalizedBatchCode },
+          select: ['id'],
+        });
+        batchId = batch?.id ?? null;
+      }
+
+      const issuedBy =
+        inspectors.find((i) => i.name === def.issuedByName) || defaultInspector;
+      const issuedById = issuedBy?.id || 1;
+      const issuedByName = def.issuedByName || issuedBy?.name || 'Food Safety Inspector';
+      const issuedAt = new Date(def.issuedAt);
+
+      const isClosed = def.status === 'closed';
+      const closedBy = isClosed
+        ? inspectors.find((i) => i.name === def.closedByName) || defaultInspector
+        : null;
+      const closedById = isClosed ? closedBy?.id || 1 : null;
+      const closedByName = isClosed
+        ? def.closedByName || closedBy?.name || issuedByName
+        : null;
+      const closedAt = isClosed && def.closedAt ? new Date(def.closedAt) : null;
+      const closureNote = isClosed ? def.closureNote || null : null;
+
+      const existing = await this.alertRepo.findOne({
+        where: { referenceCode: def.referenceCode },
+      });
+
+      if (!existing) {
+        await this.alertRepo.save(
+          this.alertRepo.create({
+            referenceCode: def.referenceCode,
+            productId: product.id,
+            productName: product.name,
+            productBrand: product.brand || null,
+            productBarcode: product.barcode,
+            batchId,
+            batchCode: normalizedBatchCode,
+            alertType: def.alertType,
+            severity: def.severity,
+            status: def.status,
+            title: def.title,
+            reason: def.reason,
+            guidance: def.guidance || null,
+            affectedStartDate: def.affectedStartDate || null,
+            affectedEndDate: def.affectedEndDate || null,
+            sourceReportRef: def.sourceReportRef || null,
+            issuedById,
+            issuedByName,
+            issuedAt,
+            closedById,
+            closedByName,
+            closedAt,
+            closureNote,
+            watchersNotifiedCount: 0,
+          }),
+        );
+      } else {
+        existing.productId = product.id;
+        existing.productName = product.name;
+        existing.productBrand = product.brand || null;
+        existing.productBarcode = product.barcode;
+        existing.batchId = batchId;
+        existing.batchCode = normalizedBatchCode;
+        existing.alertType = def.alertType;
+        existing.severity = def.severity;
+        existing.status = def.status;
+        existing.title = def.title;
+        existing.reason = def.reason;
+        existing.guidance = def.guidance || null;
+        existing.affectedStartDate = def.affectedStartDate || null;
+        existing.affectedEndDate = def.affectedEndDate || null;
+        existing.sourceReportRef = def.sourceReportRef || null;
+        existing.issuedById = issuedById;
+        existing.issuedByName = issuedByName;
+        existing.issuedAt = issuedAt;
+        existing.closedById = closedById;
+        existing.closedByName = closedByName;
+        existing.closedAt = closedAt;
+        existing.closureNote = closureNote;
+        await this.alertRepo.save(existing);
+      }
+    }
+
+    this.logger.log(`Synchronized ${SEED_FOOD_ALERTS.length} F08 food recalls and advisories.`);
   }
 
   /**

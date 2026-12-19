@@ -9,6 +9,7 @@ import { FoodProductVersion } from './models/food-product-version.entity';
 import { FoodRule } from '../admin/models/food-rule.entity';
 import { FoodSafetyDocument } from '../food-safety/models/food-safety-document.entity';
 import { ManufacturerLicence } from '../food-safety/models/manufacturer-licence.entity';
+import { FoodAlert } from '../food-safety/models/food-alert.entity';
 import { FoodReview } from '../community/models/food-review.entity';
 import { FoodReport } from '../community/models/food-report.entity';
 import { CatalogService } from './services/catalog.service';
@@ -35,6 +36,7 @@ import { CommunityModule } from '../community/community.module';
       FoodRule,
       FoodSafetyDocument,
       ManufacturerLicence,
+      FoodAlert,
       FoodReview,
       FoodReport,
     ]),

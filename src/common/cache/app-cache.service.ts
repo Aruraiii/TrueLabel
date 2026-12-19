@@ -15,6 +15,7 @@ import {
   PreferenceChangedEvent,
   ProductChangedEvent,
   ProductDeletedEvent,
+  RecallChangedEvent,
   ReportChangedEvent,
   ReviewChangedEvent,
 } from '../events/domain-events';
@@ -291,6 +292,20 @@ export class AppCacheService implements OnModuleDestroy {
     await Promise.all([
       this.del(`consumer:safety:${payload.userId}`),
       this.del(`preference:profile:${payload.userId}`),
+    ]);
+  }
+
+  @OnEvent(DOMAIN_EVENTS.RECALL_CHANGED)
+  async handleRecallChanged(payload: RecallChangedEvent): Promise<void> {
+    await Promise.all([
+      this.del('safety:recall-stats'),
+      this.del(`safety:product-alerts:${payload.productId}`),
+      this.del(`product:dossier:${payload.productId}`),
+      this.del('home:summary'),
+      this.del('catalog:counts'),
+      this.del('scoring:tiers'),
+      this.delByPrefix('catalog:list:'),
+      this.delByPrefix('catalog:group:'),
     ]);
   }
 }

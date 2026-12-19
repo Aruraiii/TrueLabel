@@ -13,6 +13,7 @@ import {
 } from './ingredient-analyzer.service';
 import { FoodSafetyDocument } from '../../food-safety/models/food-safety-document.entity';
 import { ManufacturerLicence } from '../../food-safety/models/manufacturer-licence.entity';
+import { FoodAlert } from '../../food-safety/models/food-alert.entity';
 import { FoodReview } from '../../community/models/food-review.entity';
 import { FoodReport } from '../../community/models/food-report.entity';
 import { NotificationService } from '../../personal-food/services/notification.service';
@@ -21,6 +22,7 @@ import { AppCacheService } from '../../../common/cache/app-cache.service';
 import {
   DOMAIN_EVENTS,
   DocumentChangedEvent,
+  RecallChangedEvent,
   ReportChangedEvent,
   ReviewChangedEvent,
 } from '../../../common/events/domain-events';
@@ -87,6 +89,7 @@ export interface ScoreEvaluationInputs {
   licences: ManufacturerLicence[];
   reviews: FoodReview[];
   reports: FoodReport[];
+  alerts?: FoodAlert[];
 }
 
 export interface ScoreHistoryViewItem {
@@ -173,6 +176,9 @@ export class FoodScoreService {
     private readonly cache?: AppCacheService,
     @Optional()
     private readonly eventEmitter?: EventEmitter2,
+    @Optional()
+    @InjectRepository(FoodAlert)
+    private readonly alertRepo?: Repository<FoodAlert>,
   ) {}
 
   private get analyzer(): IngredientAnalyzerService {
@@ -316,6 +322,7 @@ export class FoodScoreService {
       inputs.product,
       inputs.reports,
       weights.recallWeight,
+      inputs.alerts || [],
     );
     const communityComp = this.scoreCommunityPillar(
       inputs.reviews,
@@ -403,7 +410,7 @@ export class FoodScoreService {
 
     const config = suppliedConfig ?? (await this.getActiveConfig());
 
-    const [documents, licences, reviews, reports] = await Promise.all([
+    const [documents, licences, reviews, reports, alerts] = await Promise.all([
       this.documentRepo
         ? this.documentRepo.find({
             where: { manufacturerId: product.manufacturerId },
@@ -424,6 +431,12 @@ export class FoodScoreService {
       this.reportRepo
         ? this.reportRepo.find({ where: { productId: product.id } })
         : Promise.resolve([]),
+      this.alertRepo
+        ? this.alertRepo.find({
+            where: { productId: product.id },
+            select: ['id', 'referenceCode', 'productId', 'alertType', 'severity', 'status', 'title'],
+          })
+        : Promise.resolve([]),
     ]);
 
     const ingredientReport = this.analyzer.buildProductAnalysisReport(
@@ -440,6 +453,7 @@ export class FoodScoreService {
         licences,
         reviews,
         reports,
+        alerts,
       },
       {
         ingredientWeight: config.ingredientWeight,
@@ -627,6 +641,15 @@ export class FoodScoreService {
     if (this.productRepo && payload?.manufacturerId) {
       await this.productRepo
         .update({ manufacturerId: payload.manufacturerId }, { scoreBreakdownJson: null })
+        .catch(() => undefined);
+    }
+  }
+
+  @OnEvent(DOMAIN_EVENTS.RECALL_CHANGED)
+  async invalidateProductScoreOnRecall(payload: RecallChangedEvent): Promise<void> {
+    if (this.productRepo && payload?.productId) {
+      await this.productRepo
+        .update(payload.productId, { scoreBreakdownJson: null })
         .catch(() => undefined);
     }
   }
@@ -1249,6 +1272,7 @@ export class FoodScoreService {
     product: ScoreEvaluationInputs['product'],
     reports: FoodReport[],
     weight: number,
+    alerts: FoodAlert[] = [],
   ): ScoreComponentBreakdown {
     if (product.status === 'banned') {
       return this.formatComponent({
@@ -1282,8 +1306,41 @@ export class FoodScoreService {
     }
     const hasBatchCluster = Array.from(batchCounts.values()).some((c) => c >= 2);
 
+    const openAlerts = (alerts || []).filter((a) => a.status === 'open');
+    const openRecalls = openAlerts.filter((a) => a.alertType === 'recall');
+    const openAdvisories = openAlerts.filter((a) => a.alertType === 'advisory');
+    const closedAlerts = (alerts || []).filter((a) => a.status === 'closed');
+
     let score = 95;
     const notes: string[] = [];
+
+    for (const recall of openRecalls) {
+      if (recall.severity === 'critical') score -= 60;
+      else if (recall.severity === 'warning') score -= 40;
+      else score -= 25;
+    }
+
+    for (const adv of openAdvisories) {
+      if (adv.severity === 'critical') score -= 35;
+      else if (adv.severity === 'warning') score -= 20;
+      else score -= 10;
+    }
+
+    if (openRecalls.length > 0) {
+      notes.push(
+        `${openRecalls.length} active F08 recall${openRecalls.length === 1 ? '' : 's'}`,
+      );
+    }
+    if (openAdvisories.length > 0) {
+      notes.push(
+        `${openAdvisories.length} active F08 advisor${openAdvisories.length === 1 ? 'y' : 'ies'}`,
+      );
+    }
+    if (closedAlerts.length > 0) {
+      notes.push(
+        `${closedAlerts.length} closed historical alert${closedAlerts.length === 1 ? '' : 's'}`,
+      );
+    }
 
     for (const rep of activeReports) {
       if (
@@ -1323,17 +1380,18 @@ export class FoodScoreService {
       shortLabel: 'Recalls & safety',
       score,
       weight,
-      provisional: true,
-      provisionalNote:
-        'Live ban status & F13 complaint reports active; dedicated F08 inspector recall feed integrates in Sprint 3.',
+      provisional: false,
+      provisionalNote: null,
       rationale:
         notes.length > 0
           ? `Safety incident signals: ${notes.join('; ')}.`
-          : 'No active statutory ban or open consumer safety reports recorded.',
+          : 'No active statutory ban, inspector recall, or open consumer safety reports recorded.',
       evidenceSummary:
-        reports.length === 0
-          ? '0 complaints · no ban'
-          : `${activeReports.length} open / ${reports.length} total complaints`,
+        openAlerts.length > 0
+          ? `${openAlerts.length} active alert${openAlerts.length === 1 ? '' : 's'} · ${activeReports.length} open complaints`
+          : reports.length === 0
+            ? '0 alerts · 0 complaints'
+            : `${activeReports.length} open / ${reports.length} total complaints`,
       barColorClass: 'bg-amber-600 dark:bg-amber-500',
     });
   }

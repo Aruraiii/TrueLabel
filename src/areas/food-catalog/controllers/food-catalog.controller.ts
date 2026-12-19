@@ -32,6 +32,7 @@ import { WatchlistService } from '../../personal-food/services/watchlist.service
 import { ScanHistoryService } from '../../personal-food/services/scan-history.service';
 import { ScanResultStatus } from '../../personal-food/models/food-scan-history.entity';
 import { DocumentService } from '../../food-safety/services/document.service';
+import { RecallService } from '../../food-safety/services/recall.service';
 import { ReviewService } from '../../community/services/review.service';
 import { CreateFoodProductDto } from '../models/dto/create-food-product.dto';
 import { SearchFoodProductDto } from '../models/dto/search-food-product.dto';
@@ -57,6 +58,7 @@ export class FoodCatalogController {
     @Optional() private readonly compatibilityChecker?: CompatibilityCheckerService,
     @Optional() private readonly recommendationService?: RecommendationService,
     @Optional() private readonly productVersionService?: ProductVersionService,
+    @Optional() private readonly recallService?: RecallService,
   ) {}
 
   private get analyzer(): IngredientAnalyzerService {
@@ -752,6 +754,7 @@ export class FoodCatalogController {
       reviewSummary,
       userProfile,
       watchState,
+      openAlerts,
     ] = await Promise.all([
       typeof this.catalogService.analyzeProductIngredients === 'function'
         ? this.catalogService.analyzeProductIngredients(product)
@@ -783,6 +786,9 @@ export class FoodCatalogController {
       isConsumer && userId && this.watchlistService
         ? this.watchlistService.getWatchStateForProduct(userId, product.id)
         : Promise.resolve({ isWatching: false, itemId: null, isMuted: false }),
+      this.recallService
+        ? this.recallService.getOpenAlertsForProduct(product.id).catch(() => [])
+        : Promise.resolve([]),
     ]);
 
     const allergens = ingredientAnalysis.allergens;
@@ -845,6 +851,7 @@ export class FoodCatalogController {
       betterFitAlternatives,
       userProfile,
       watchState,
+      openAlerts,
       reviewSummary,
       isOwner:
         req.session?.user?.role === 'admin' ||

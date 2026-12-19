@@ -159,6 +159,14 @@
                       Update
                     </button>
                   </form>
+                  <div class="mt-2">
+                    <a
+                      href="/safety/alerts/new?productId={{this.productId}}{{#if this.batchCode}}&batchCode={{urlEncode this.batchCode}}{{/if}}&reportRef={{urlEncode this.referenceNumber}}"
+                      class="inline-flex items-center px-2.5 py-1 rounded text-[11px] font-semibold border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 transition-colors"
+                    >
+                      Issue recall
+                    </a>
+                  </div>
                 </td>
               </tr>
             {{/each}}

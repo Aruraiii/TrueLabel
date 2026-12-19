@@ -1,0 +1,192 @@
+<!-- Feature F08: Inspector / Admin form to issue a food recall or safety advisory -->
+<div class="max-w-3xl mx-auto space-y-6">
+
+  <header class="space-y-2 border-b border-slate-200 dark:border-slate-800 pb-5">
+    <a href="/safety/alerts" class="inline-flex items-center text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">
+      Back to recalls and safety alerts
+    </a>
+    <h1 class="text-2xl sm:text-3xl font-display font-extrabold text-slate-950 dark:text-white tracking-tight">
+      Issue recall or safety advisory
+    </h1>
+    <p class="text-sm text-slate-600 dark:text-slate-300 max-w-2xl">
+      Publishing this notice places a live banner on the food page, flags any matching batch as recalled, notifies unmuted watchers, and emits a recall event for retroactive intake scanning.
+    </p>
+  </header>
+
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-8">
+    <form action="/safety/alerts" method="POST" class="space-y-5">
+      <input type="hidden" name="_csrf" value="{{csrfToken}}">
+
+      <div class="space-y-1.5">
+        <label for="productId" class="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+          Affected food product <span class="text-rose-600">*</span>
+        </label>
+        <select
+          id="productId"
+          name="productId"
+          required
+          class="min-h-[44px] w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100"
+        >
+          <option value="">Select a catalog food product</option>
+          {{#each products}}
+            <option value="{{this.id}}" {{#if (eq ../formData.productId this.id)}}selected{{/if}}>
+              {{this.brand}} - {{this.name}} ({{this.barcode}})
+            </option>
+          {{/each}}
+        </select>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="space-y-1.5">
+          <label for="alertType" class="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+            Notice type <span class="text-rose-600">*</span>
+          </label>
+          <select
+            id="alertType"
+            name="alertType"
+            required
+            class="min-h-[44px] w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100"
+          >
+            <option value="recall" {{#if (eq formData.alertType 'recall')}}selected{{/if}}>Recall (stop sale and consumption)</option>
+            <option value="advisory" {{#if (eq formData.alertType 'advisory')}}selected{{/if}}>Advisory (caution notice)</option>
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="severity" class="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+            Severity classification <span class="text-rose-600">*</span>
+          </label>
+          <select
+            id="severity"
+            name="severity"
+            required
+            class="min-h-[44px] w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100"
+          >
+            <option value="critical" {{#if (eq formData.severity 'critical')}}selected{{/if}}>Class I Critical (serious health risk)</option>
+            <option value="warning" {{#if (eq formData.severity 'warning')}}selected{{/if}}>Class II Warning (temporary/moderate risk)</option>
+            <option value="info" {{#if (eq formData.severity 'info')}}selected{{/if}}>Advisory Notice (labeling or quality)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="title" class="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+          Alert headline <span class="text-rose-600">*</span>
+        </label>
+        <input
+          type="text"
+          id="title"
+          name="title"
+          required
+          minlength="5"
+          maxlength="200"
+          value="{{formData.title}}"
+          placeholder="Example: Recall for undeclared milk allergen on line B3"
+          class="min-h-[44px] w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100"
+        />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="space-y-1.5">
+          <label for="batchCode" class="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+            Affected batch code (optional)
+          </label>
+          <input
+            type="text"
+            id="batchCode"
+            name="batchCode"
+            maxlength="80"
+            value="{{formData.batchCode}}"
+            placeholder="SLK-2026-10R"
+            class="min-h-[44px] w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono uppercase text-slate-900 dark:text-slate-100"
+          />
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Leave blank if the notice applies to the entire product.
+          </p>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="sourceReportRef" class="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+            Linked complaint reference (optional)
+          </label>
+          <input
+            type="text"
+            id="sourceReportRef"
+            name="sourceReportRef"
+            maxlength="64"
+            value="{{formData.sourceReportRef}}"
+            placeholder="TL-20261118-FRT003C3"
+            class="min-h-[44px] w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono text-slate-900 dark:text-slate-100"
+          />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="space-y-1.5">
+          <label for="affectedStartDate" class="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+            Affected start date (optional)
+          </label>
+          <input
+            type="date"
+            id="affectedStartDate"
+            name="affectedStartDate"
+            value="{{formData.affectedStartDate}}"
+            class="min-h-[44px] w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono font-tabular text-slate-900 dark:text-slate-100"
+          />
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="affectedEndDate" class="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+            Affected end date (optional)
+          </label>
+          <input
+            type="date"
+            id="affectedEndDate"
+            name="affectedEndDate"
+            value="{{formData.affectedEndDate}}"
+            class="min-h-[44px] w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono font-tabular text-slate-900 dark:text-slate-100"
+          />
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="reason" class="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+          Safety reason and evidence summary <span class="text-rose-600">*</span>
+        </label>
+        <textarea
+          id="reason"
+          name="reason"
+          rows="4"
+          required
+          minlength="10"
+          maxlength="2000"
+          placeholder="Describe the verified hazard, lab finding, or confirmed complaint cluster triggering this notice..."
+          class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100"
+        >{{formData.reason}}</textarea>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="guidance" class="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+          Consumer action guidance (optional)
+        </label>
+        <textarea
+          id="guidance"
+          name="guidance"
+          rows="3"
+          maxlength="1500"
+          placeholder="Leave blank to apply TrueLabel's standard stop-use and medical-help directive for this severity."
+          class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100"
+        >{{formData.guidance}}</textarea>
+      </div>
+
+      <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+        <a href="/safety/alerts" class="tl-btn tl-btn-secondary justify-center">
+          Cancel
+        </a>
+        <button type="submit" class="tl-btn tl-btn-danger justify-center">
+          Publish alert and notify watchers
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

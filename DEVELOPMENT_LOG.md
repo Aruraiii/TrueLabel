@@ -1942,3 +1942,35 @@
   - `npm run build` (`build:css` + `nest build`): Passed (exit code 0).
   - `npm test -- --passWithNoTests`: **65/65 unit test suites passed, 572/572 tests passed** (including `formulation-diff.engine.spec.ts`, `product-version.service.spec.ts`, `blog-content.engine.spec.ts`, `blog.service.spec.ts`, and `blog.controller.spec.ts`).
   - `DB_TYPE=sqljs NODE_ENV=test DB_DATABASE=:memory: npm run test:e2e -- --runInBand f21-n6-sprint3`: **1/1 E2E suite passed, 4/4 tests passed**.
+
+---
+
+### Entry 094 | 2026-12-19 20:48:24 +06:00 | Feature F08: Food Recalls & Safety Alerts
+
+**What**: Implemented **Feature F08 (Food recall and safety alerts)** on branch `F08` (branched from synced `main` at `c492062`), following `PROJECT_RULES.md`, `GIT_WORKFLOW_GUIDE.md`, and the `frontend-design` skill:
+1. **Entity, DTOs & Migration (`src/areas/food-safety/models/`, `database/migrations/`)**:
+   - Created `FoodAlert` entity (`food_alerts` table) supporting `recall`/`advisory` types, `critical`/`warning`/`info` severities, `open`/`closed` status with retained audit trail (`issuedBy*`, `issuedAt`, `closedBy*`, `closedAt`, `closureNote`), optional F07 batch link (`batchId`/`batchCode`), optional F14 `sourceReportRef`, affected date range, denormalized product snapshot fields, and `sql.js`-compatible `Date` columns.
+   - Created `CreateFoodAlertDto`, `CloseFoodAlertDto`, and `QueryAlertsDto` with strict `class-validator` rules.
+   - Added idempotent SQL migration `database/migrations/20261219_f08_food_alerts.sql` with 6 indexes.
+2. **Domain Events & Cache Invalidation (`src/common/events/domain-events.ts`, `src/common/cache/app-cache.service.ts`)**:
+   - Added `DOMAIN_EVENTS.RECALL_CHANGED` (`truelabel.recall.changed`) and `RecallChangedEvent` so future N2 retroactive intake scanning and other listeners can subscribe without circular module coupling.
+   - Registered `handleRecallChanged()` in `AppCacheService` to invalidate `safety:recall-stats`, `safety:product-alerts:${productId}`, `product:dossier:${productId}`, `home:summary`, `catalog:counts`, `scoring:tiers`, `catalog:list:`, and `catalog:group:`.
+3. **SRP Services & Controller (`src/areas/food-safety/`)**:
+   - Built pure zero-DB `RecallAlertEngine` (`recall-alert.engine.ts`) for reference code generation, strict `YYYY-MM-DD` date validation (rejecting rollovers like `2026-02-30` and `end < start`), batch normalization, default consumer/medical-help guidance, F20 watcher payload formatting, severity priority sorting, and view formatting.
+   - Built `RecallService` (`recall.service.ts`) handling RBAC-guarded issuance/closure, matching F07 `FoodBatch.flaggedStatus = 'recalled'` sync, non-blocking F20 watcher notification dispatch via `NotificationService`, `RECALL_CHANGED` emission, DB-paginated filtering with column projection, and single-pass SQL `GROUP BY` statistics with count fallback.
+   - Built `RecallController` (`recall.controller.ts`): `GET /safety/alerts`, `GET /safety/alerts/new` (`@Roles('inspector', 'admin')`, supports `?productId=&batchCode=&reportRef=` F14 prefill), `POST /safety/alerts`, and `POST /safety/alerts/:id/close`.
+   - Registered `FoodAlert`, `RecallController`, `RecallAlertEngine`, and `RecallService` in `FoodSafetyModule`, `AppModule`, and `database.config.ts`.
+4. **Cross-Area Integrations & Views**:
+   - Wired `FoodAlert` into `FoodCatalogModule` and `FoodScoreService` (`scoreRecallPillar()` now penalizes open F08 recalls/advisories with `provisional: false`, listens to `DOMAIN_EVENTS.RECALL_CHANGED` for score cache invalidation).
+   - Updated `FoodCatalogController.getProductDetail()` and `src/areas/food-catalog/views/detail.hbs` to display prominent open recall/advisory banners on food pages.
+   - Added **Issue recall** prefill link in `src/areas/community/views/report-queue.hbs`, navigation/header links in `navbar.hbs`, `dashboard/inspector.hbs`, `check-batch.hbs`, and `documents.hbs`, and preserved `severity`/`alertType` filters in `_pagination.hbs`.
+   - Created editorial regulatory-notice views `src/areas/food-safety/views/alerts.hbs` (severity `border-l-4` notices, inline summary strip, retained closure audit trail, centered `#closeAlertModal`, dark mode parity, statutory disclaimer, `>=44px` touch targets) and `src/areas/food-safety/views/issue-alert.hbs`.
+5. **Curated Seeds & Tests**:
+   - Added `SeedFoodAlertDefinition` (`src/config/seeds/types.ts`), 5 curated alerts in `src/config/seeds/alerts.seed.ts` (4 open, 1 closed with audit record), exported via `src/config/seeds/index.ts`, and wired idempotent `seedFoodAlerts()` into `src/config/seed.service.ts`.
+   - Added unit test suites `recall-alert.engine.spec.ts`, `recall.service.spec.ts`, and `recall.controller.spec.ts`; updated `food-score.service.spec.ts` for live F08 scoring integration (removing provisional flag expectation and adding open/closed alert scoring test).
+   - Added F08 smoke E2E assertions to `test/safety.e2e-spec.ts`.
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit`: Passed (exit code 0).
+  - `npm run build` (`build:css` + `nest build`): Passed (exit code 0; rebuilt `public/css/tailwind.min.css`).
+  - `npm test`: **68/68 unit test suites passed, 619/619 tests passed**.
+  - `DB_TYPE=sqljs NODE_ENV=test DB_DATABASE=:memory: npx jest --config ./test/jest-e2e.json --runInBand safety.e2e-spec.ts`: **6/9 passed** (both new F08 tests passed: `GET /safety/alerts` 200 and `GET /safety/alerts/new` 401; 3 pre-existing F06 assertions failed only because `:memory:` starts unseeded without `BSTI-FOOD-2024-001` / `PureHarvest & Aarong Dairy`).
