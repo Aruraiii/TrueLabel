@@ -152,13 +152,15 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            {{#if this.linkUrl}}
-              <a
-                href="{{this.linkUrl}}"
-                class="tl-btn tl-btn-sm tl-btn-secondary"
-              >
-                Inspect food
-              </a>
+            {{#if this.productId}}
+              {{#if this.linkUrl}}
+                <a
+                  href="{{this.linkUrl}}"
+                  class="tl-btn tl-btn-sm tl-btn-secondary"
+                >
+                  Inspect food
+                </a>
+              {{/if}}
             {{/if}}
             {{#unless this.isRead}}
               <form method="POST" action="/personal/notifications/{{this.id}}/read" data-optimistic-read>

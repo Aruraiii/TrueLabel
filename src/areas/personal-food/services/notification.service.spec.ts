@@ -11,6 +11,7 @@ import { FoodSafetyDocument } from '../../food-safety/models/food-safety-documen
 import { WatchAlertEngine } from './watch-alert.engine';
 import { WeeklyDigestEngine } from './weekly-digest.engine';
 import { OneSignalPushService } from './onesignal-push.service';
+import { AppCacheService } from '../../../common/cache/app-cache.service';
 
 describe('NotificationService (Unit Tests)', () => {
   let service: NotificationService;
@@ -20,6 +21,7 @@ describe('NotificationService (Unit Tests)', () => {
   let productRepo: any;
   let documentRepo: any;
   let oneSignalPush: any;
+  let cache: any;
 
   beforeEach(async () => {
     notificationRepo = {
@@ -49,6 +51,12 @@ describe('NotificationService (Unit Tests)', () => {
       isConfigured: jest.fn().mockReturnValue(true),
       sendToUsers: jest.fn().mockResolvedValue({ attempted: 1, sent: 1, skipped: false }),
     };
+    cache = {
+      get: jest.fn().mockResolvedValue(undefined),
+      set: jest.fn().mockResolvedValue(undefined),
+      del: jest.fn().mockResolvedValue(undefined),
+      getOrSet: jest.fn((_k: string, _ttl: number, loader: () => Promise<any>) => loader()),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -61,6 +69,7 @@ describe('NotificationService (Unit Tests)', () => {
         { provide: getRepositoryToken(FoodProduct), useValue: productRepo },
         { provide: getRepositoryToken(FoodSafetyDocument), useValue: documentRepo },
         { provide: OneSignalPushService, useValue: oneSignalPush },
+        { provide: AppCacheService, useValue: cache },
       ],
     }).compile();
 
@@ -172,6 +181,7 @@ describe('NotificationService (Unit Tests)', () => {
       expect(res.reason).toBe('sent');
       expect(notificationRepo.save).toHaveBeenCalled();
       expect(profileRepo.save).toHaveBeenCalled();
+      expect(cache.del).toHaveBeenCalledWith('preference:profile:5');
       expect(oneSignalPush.sendToUsers).toHaveBeenCalledWith(
         [5],
         expect.objectContaining({
@@ -179,6 +189,64 @@ describe('NotificationService (Unit Tests)', () => {
           linkUrl: '/personal/notifications',
         }),
       );
+    });
+
+    it('should refresh an existing same-day digest when new events arrive, and return already_sent if unchanged', async () => {
+      const refDate = new Date('2026-12-03T18:00:00Z');
+      profileRepo.findOne.mockResolvedValue({
+        id: 1,
+        userId: 5,
+        weeklyDigestEnabled: true,
+      });
+      notificationRepo.find.mockResolvedValue([
+        {
+          id: 11,
+          productId: 4,
+          type: 'score_change',
+          severity: 'info',
+          title: 'Quality score increased: Oat Drink',
+          createdAt: new Date('2026-12-02T10:00:00Z'),
+        },
+        {
+          id: 12,
+          productId: 9,
+          type: 'label_change',
+          severity: 'info',
+          title: 'Label or ingredients updated: Almond Milk',
+          createdAt: new Date('2026-12-03T15:00:00Z'),
+        },
+      ]);
+
+      // Outdated same-day digest -> should update
+      notificationRepo.findOne.mockResolvedValueOnce({
+        id: 50,
+        userId: 5,
+        type: 'weekly_digest',
+        severity: 'info',
+        title: 'Weekly Watchlist Digest: 1 update(s) (2026-12-03)',
+        message: 'Old summary.',
+        sourceRef: 'weekly_digest:5:2026-12-03',
+        isRead: true,
+      });
+
+      const refreshed = await service.generateWeeklyDigestForUser(5, refDate);
+      expect(refreshed.generated).toBe(true);
+      expect(refreshed.reason).toBe('sent');
+      expect(notificationRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 50,
+          title: 'Weekly Watchlist Digest: 2 updates (2026-12-03)',
+          isRead: false,
+        }),
+      );
+      expect(oneSignalPush.sendToUsers).not.toHaveBeenCalled();
+
+      // Identical summary -> already_sent
+      const built = refreshed.notification!;
+      notificationRepo.findOne.mockResolvedValueOnce({ ...built });
+      const skipped = await service.generateWeeklyDigestForUser(5, refDate);
+      expect(skipped.generated).toBe(false);
+      expect(skipped.reason).toBe('already_sent');
     });
   });
 

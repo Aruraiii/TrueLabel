@@ -236,7 +236,7 @@ describe('N5 & F12 community portal service', () => {
     await expect(service.resolve(9, member)).rejects.toThrow(ForbiddenException);
   });
 
-  it('allows author or admin to hide their own post and reply', async () => {
+  it('allows the author to hide their own post and reply', async () => {
     await service.deletePost(9, member);
     expect(posts.update).toHaveBeenCalledWith({ id: 9 }, { visibility: 'hidden' });
 
@@ -265,20 +265,27 @@ describe('N5 & F12 community portal service', () => {
 
   it('hydrates moderation queue for admin and executes hide, restore, and dismiss actions', async () => {
     users.findOne.mockResolvedValue(adminUser);
+    flags.manager = { find: jest.fn().mockResolvedValue([]) };
     const queue = await service.moderationQueue(admin, 'pending', 1, 10);
     expect(queue.flags).toHaveLength(1);
     expect(queue.flags[0].postTitle).toBe('Food question');
     expect(queue.total).toBe(1);
 
-    await service.moderateFlag(5, admin, { action: 'hide' });
-    expect(posts.update).toHaveBeenCalledWith({ id: 9 }, { visibility: 'hidden' });
-    expect(flags.update).toHaveBeenCalledWith({ postId: 9, commentKey: 0 }, { status: 'resolved' });
-
-    await service.moderateFlag(5, admin, { action: 'restore' });
-    expect(posts.update).toHaveBeenCalledWith({ id: 9 }, { visibility: 'visible' });
-
-    await service.moderateFlag(5, admin, { action: 'dismiss' });
-    expect(flags.update).toHaveBeenCalledWith({ id: 5 }, { status: 'dismissed' });
+    const manager = {
+      findOne: jest.fn().mockResolvedValue({ action: 'hide' }),
+      findOneBy: jest.fn().mockResolvedValue({ userId: 1 }),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+      insert: jest.fn(),
+    };
+    flags.manager = { transaction: fn => fn(manager) };
+    for (const action of ['hide','restore','dismiss'] as const) {
+      await service.moderateFlag(5, admin, { action, note: 'Checked content' });
+    }
+    expect(manager.update).toHaveBeenCalledWith(expect.anything(), { id: 9, visibility: 'visible' }, { visibility: 'hidden' });
+    expect(manager.update).toHaveBeenCalledWith(expect.anything(), { id: 9, visibility: 'hidden' }, { visibility: 'visible' });
+    expect(manager.update).toHaveBeenCalledWith(expect.anything(), { id: 5, status: 'pending' }, { status: 'dismissed' });
+    expect(manager.insert).toHaveBeenCalledTimes(5);
+    await expect(service.moderateFlag(5, admin, { action: 'hide' })).rejects.toThrow('explain');
   });
 
   it('searches catalog foods with bounded SQL query and resolves selected product', async () => {

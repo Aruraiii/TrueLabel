@@ -103,5 +103,9 @@ describe('WeeklyDigestEngine (Pure Domain Unit Tests)', () => {
     });
     expect(result?.sourceRef).toBe('weekly_digest:7:2026-12-03');
     expect(result?.highlights).toHaveLength(3);
+    expect(result?.headline).toBe('Weekly Watchlist Digest: 3 updates (2026-12-03)');
+    expect(result?.summaryText).toContain(
+      '1 recall or status alert, 1 score update, and 1 certification expiry notice.',
+    );
   });
 });

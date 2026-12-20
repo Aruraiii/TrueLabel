@@ -424,6 +424,18 @@ export class NotificationService {
     return toSave.length;
   }
 
+  private async recordLastDigestSent(
+    profile: PreferenceProfile,
+    userId: number,
+    referenceDate: Date,
+  ): Promise<void> {
+    profile.lastDigestSentAt = referenceDate;
+    await this.profileRepo.save(profile);
+    if (this.cache && typeof this.cache.del === 'function') {
+      await this.cache.del(`preference:profile:${userId}`);
+    }
+  }
+
   /**
    * Generate an optional weekly watchlist digest for `userId`.
    * Enforces F20 invariant: disabled profiles or empty weeks (0 events) generate/send nothing.
@@ -467,22 +479,45 @@ export class NotificationService {
       };
     }
 
-    const existingDigest = await this.notificationRepo.findOne({
-      where: { userId, sourceRef: payload.sourceRef },
-    });
-    if (existingDigest) {
-      return {
-        generated: false,
-        reason: 'already_sent',
-        payload,
-        notification: existingDigest,
-      };
-    }
-
     const highlightsSummary =
       payload.highlights.length > 0
         ? ` Highlights: ${payload.highlights.join('; ')}.`
         : '';
+    const fullMessage = `${payload.summaryText}${highlightsSummary}`;
+
+    const existingDigest = await this.notificationRepo.findOne({
+      where: { userId, sourceRef: payload.sourceRef },
+    });
+    if (existingDigest) {
+      const unchanged =
+        existingDigest.title === payload.headline &&
+        existingDigest.message === fullMessage &&
+        existingDigest.severity === payload.highestSeverity;
+      if (unchanged) {
+        return {
+          generated: false,
+          reason: 'already_sent',
+          payload,
+          notification: existingDigest,
+        };
+      }
+
+      existingDigest.title = payload.headline;
+      existingDigest.message = fullMessage;
+      existingDigest.severity = payload.highestSeverity;
+      existingDigest.isRead = false;
+      existingDigest.createdAt = referenceDate;
+      const updated = await this.notificationRepo.save(existingDigest);
+
+      await this.recordLastDigestSent(profile, userId, referenceDate);
+
+      return {
+        generated: true,
+        reason: 'sent',
+        payload,
+        notification: updated,
+      };
+    }
 
     const notification = await this.notificationRepo.save(
       this.notificationRepo.create({
@@ -491,15 +526,14 @@ export class NotificationService {
         type: 'weekly_digest',
         severity: payload.highestSeverity,
         title: payload.headline,
-        message: `${payload.summaryText}${highlightsSummary}`,
+        message: fullMessage,
         linkUrl: '/personal/notifications',
         isRead: false,
         sourceRef: payload.sourceRef,
       }),
     );
 
-    profile.lastDigestSentAt = referenceDate;
-    await this.profileRepo.save(profile);
+    await this.recordLastDigestSent(profile, userId, referenceDate);
 
     if (this.oneSignalPush) {
       await this.oneSignalPush.sendToUsers([userId], {

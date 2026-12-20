@@ -61,6 +61,14 @@
             </span>
           </div>
 
+<details open class="text-left text-xs whitespace-normal py-2">
+  <summary class="cursor-pointer font-semibold">Investigation timeline</summary>
+  <ol class="space-y-2 mt-2">
+    {{#each timeline}}
+      <li class="break-words"><strong>{{label}}</strong> · <time>{{at}}</time><p>{{note}}</p></li>
+    {{/each}}
+  </ol>
+</details>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50 border border-slate-100 rounded-lg p-3">
             <div>
               <span class="text-slate-500">Batch code:</span>

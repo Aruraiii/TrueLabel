@@ -86,13 +86,14 @@ export class ReportController {
     @Query('category') category?: string,
     @Query('success') success?: string,
   ) {
-    const { reports, stats } = await this.reports.getQueueWithStats({ status, category });
+    const { reports, stats, inspectors } = await this.reports.getQueueWithStats({ status, category });
     return {
       title: 'Food Complaint Investigation Queue — TrueLabel',
       activeNav: 'complaints',
       user: req.session.user,
       reports,
       stats,
+      inspectors,
       selectedStatus: status || 'all',
       selectedCategory: category || 'all',
       success: success || null,
@@ -125,7 +126,7 @@ export class ReportController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    await this.reports.updateStatus(id, dto.status, req.session.user.role);
+    await this.reports.updateStatus(id, dto, req.session.user);
     return res.redirect(
       `/community/reports/queue?success=${encodeURIComponent(`Complaint #${id} status updated to ${dto.status}.`)}`,
     );

@@ -73,7 +73,7 @@ export class ScanHistoryService {
         barcode: input.barcode,
         checkType: input.checkType,
       },
-      order: { checkedAt: 'DESC', id: 'DESC' },
+      order: { id: 'DESC' },
     });
 
     const nowMs = Date.now();
@@ -148,7 +148,11 @@ export class ScanHistoryService {
       );
     }
 
-    qb.orderBy('hist.checkedAt', 'DESC').addOrderBy('hist.id', 'DESC').skip(skip).take(limit);
+    qb.orderBy('hist.checkedAtEpoch', 'DESC', 'NULLS LAST')
+      .addOrderBy('hist.checkedAt', 'DESC')
+      .addOrderBy('hist.id', 'DESC')
+      .skip(skip)
+      .take(limit);
 
     const [items, total] = await qb.getManyAndCount();
     const totalPages = Math.ceil(total / limit) || 1;

@@ -148,13 +148,13 @@ describe('ReportController (F13)', () => {
     // Act
     await controller.status(
       7,
-      { status: 'investigating' },
+      { status: 'investigating', note: 'Checking batch' },
       { session: { user: { role: 'inspector' } } } as any,
       res,
     );
 
     // Assert
-    expect(service.updateStatus).toHaveBeenCalledWith(7, 'investigating', 'inspector');
+    expect(service.updateStatus).toHaveBeenCalledWith(7, { status: 'investigating', note: 'Checking batch' }, { role: 'inspector' });
     expect(res.redirect).toHaveBeenCalledWith(
       expect.stringContaining('/community/reports/queue?success='),
     );

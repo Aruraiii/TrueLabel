@@ -6,6 +6,7 @@ export const DOMAIN_EVENTS = {
   SCORING_CHANGED: 'truelabel.scoring.changed',
   DOCUMENT_CHANGED: 'truelabel.document.changed',
   REVIEW_CHANGED: 'truelabel.review.changed',
+  REPORT_CONFIRMED: 'truelabel.report.confirmed',
   REPORT_CHANGED: 'truelabel.report.changed',
   PREFERENCE_CHANGED: 'truelabel.preference.changed',
   RECALL_CHANGED: 'truelabel.recall.changed',
